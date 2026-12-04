@@ -1,12 +1,31 @@
 // Original recordings and attributions are in assets/audio/录音与授权.md.
-const durations = {
-  map: 44.16, jiehuodu: 29.24, bridge: 34.72, nezha: 35.84, wukong: 29.44,
-  liangzhu: 32.1, xixiang: 36.8, wjiapo: 48, baishe: 30.25,
+const beds = {
+  map: {gain: .40, duration: 44.16},
+  jiehuodu: {file: 'river', gain: .33, duration: 29.24},
+  bridge: {gain: .34, duration: 34.72},
+  nezha: {gain: .43, duration: 35.84},
+  wukong: {gain: .47, duration: 29.44},
+  liangzhu: {gain: .26, duration: 32.1},
+  xixiang: {gain: .41, duration: 36.8},
+  wjiapo: {gain: .22, duration: 48},
+  baishe: {gain: .31, duration: 30.25},
 };
-const layered = new Set(['nezha','wukong','liangzhu','xixiang','wjiapo','baishe']);
-const sung = new Set(['wjiapo','baishe']);
-const hits = new Set(['wood','light','water','coin','gong','finish','qin0','qin1','qin2','qin3']);
-const track = key => key === 'jiehuodu' ? 'river' : key;
+const vocals = {wjiapo: .32, baishe: .64};
+const cues = {
+  wood: {gain: .27, interval: .11, group: 'action'},
+  light: {gain: .32, interval: .23, group: 'action', length: .58},
+  water: {gain: .33, interval: .32, group: 'action', length: .68},
+  coin: {gain: .36, interval: .30, group: 'action', length: .54},
+  gong: {gain: .37, interval: .70, group: 'transition', length: 1.05},
+  finish: {gain: .43, interval: .70, group: 'transition', length: 1.9},
+  qin0: {gain: .64, interval: .09, group: 'qin'},
+  qin1: {gain: .52, interval: .09, group: 'qin'},
+  qin2: {gain: .64, interval: .09, group: 'qin'},
+  qin3: {gain: .52, interval: .09, group: 'qin'},
+};
+const cueLimits = {action: 2, transition: 1, qin: 2};
+const masterLevel = .82;
+const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const fileURL = name => new URL('./assets/audio/' + name + '.mp3', import.meta.url);
 
 function ramp(param, target, now, time) {
@@ -21,203 +40,294 @@ function ramp(param, target, now, time) {
 
 export class StageSound {
   constructor() {
-    this.key='map';
-    this.index=0;
-    this.ctx=null;
-    this.enabled=false;
-    this.paused=false;
-    this.muted=false;
-    this.away=false;
-    this.active=null;
-    this.cache=new Map();
-    this.fx=new Set();
-    this.voices=new Set();
-    this.revision=0;
-    this.request=null;
-    this.hitEpoch=0;
-    this.warming=false;
-    this.gesture=()=>{if(!this.enabled || this.ctx?.state!=='running')void this.unlock();};
-    this.visibility=()=>this.syncPower();
-    this.leave=()=>{this.away=true;this.syncPower();};
-    this.return=()=>{this.away=false;this.syncPower();};
-    for(const e of ['pointerdown','pointerup','keydown','touchend'])window.addEventListener(e,this.gesture,{capture:true,passive:true});
-    document.addEventListener('visibilitychange',this.visibility);
-    window.addEventListener('pagehide',this.leave);
-    window.addEventListener('pageshow',this.return);
+    this.key = 'map';
+    this.index = 0;
+    this.ctx = null;
+    this.enabled = false;
+    this.paused = false;
+    this.muted = false;
+    this.away = false;
+    this.active = null;
+    this.bedRequest = null;
+    this.bedReadyAt = 0;
+    this.voice = null;
+    this.voiceRequest = null;
+    this.voicePlayed = false;
+    this.cache = new Map();
+    this.fx = new Set();
+    this.lastCue = new Map();
+    this.hitEpoch = 0;
+    this.warming = false;
+    this.gesture = () => { if (!this.enabled || this.ctx?.state !== 'running') void this.unlock(); };
+    this.visibility = () => this.syncPower();
+    this.leave = () => { this.away = true; this.syncPower(); };
+    this.return = () => { this.away = false; this.syncPower(); };
+    for (const event of ['pointerdown', 'pointerup', 'keydown', 'touchend']) {
+      window.addEventListener(event, this.gesture, {capture: true, passive: true});
+    }
+    document.addEventListener('visibilitychange', this.visibility);
+    window.addEventListener('pagehide', this.leave);
+    window.addEventListener('pageshow', this.return);
   }
+
   unlock() {
-    if(this.disposed || document.hidden || this.away)return Promise.resolve(false);
-    if(!this.ctx){
-      const Audio=window.AudioContext || window.webkitAudioContext;
-      if(!Audio)return Promise.resolve(false);
-      try{this.ctx=new Audio({latencyHint:'interactive'});}catch{return Promise.resolve(false);}
-      this.master=this.ctx.createGain();
-      this.master.gain.value=this.muted || this.paused ? 0 : .82;
-      const limiter=this.ctx.createDynamicsCompressor();
-      limiter.threshold.value=-3;limiter.knee.value=3;limiter.ratio.value=10;
-      limiter.attack.value=.003;limiter.release.value=.09;
+    if (this.disposed || document.hidden || this.away) return Promise.resolve(false);
+    if (!this.ctx) {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return Promise.resolve(false);
+      try { this.ctx = new Audio({latencyHint: 'interactive'}); }
+      catch { return Promise.resolve(false); }
+
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted || this.paused ? 0 : masterLevel;
+      this.music = this.ctx.createGain();
+      this.phraseDuck = this.ctx.createGain();
+      this.effects = this.ctx.createGain();
+      this.music.connect(this.phraseDuck).connect(this.master);
+      this.effects.connect(this.master);
+
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -3;
+      limiter.knee.value = 3;
+      limiter.ratio.value = 10;
+      limiter.attack.value = .003;
+      limiter.release.value = .09;
       this.master.connect(limiter).connect(this.ctx.destination);
     }
-    if(this.enabled && this.paused)return Promise.resolve(true);
-    const ctx=this.ctx;
-    // Call resume in the original input stack. iOS may resume only on touchend.
-    const resumed=ctx.state==='running' ? Promise.resolve() : ctx.resume();
-    return resumed.then(()=>{
-      if(ctx!==this.ctx || this.disposed)return false;
-      this.enabled=true;
-      if(this.paused||this.away||document.hidden){this.syncPower();return true;}
-      this.startScene();
-      if(!this.warming){
-        this.warming=true;
-        for(const id of hits)this.buffer(id).catch(()=>{});
+    if (this.enabled && this.paused) return Promise.resolve(true);
+    // Resume in the original user gesture, including touchend on iOS.
+    const resumed = this.ctx.state === 'running' ? Promise.resolve() : this.ctx.resume();
+    return resumed.then(() => {
+      if (this.disposed) return false;
+      this.enabled = true;
+      if (!this.canPlay()) { this.syncPower(); return true; }
+      this.startPlayback();
+      if (!this.warming) {
+        this.warming = true;
+        for (const id of Object.keys(cues)) this.buffer(id).catch(() => {});
       }
       return true;
-    },()=>false);
+    }, () => false);
   }
+
+  canPlay() {
+    return this.enabled && this.ctx?.state === 'running' &&
+      !this.disposed && !this.paused && !this.away && !document.hidden;
+  }
+
   buffer(name) {
-    let promise=this.cache.get(name);
-    if(!promise){
-      const context=this.ctx;
-      promise=fetch(fileURL(name)).then(response=>{
-        if(!response.ok)throw new Error('Audio '+name+' HTTP '+response.status);
+    let promise = this.cache.get(name);
+    if (!promise) {
+      promise = fetch(fileURL(name)).then(response => {
+        if (!response.ok) throw new Error('Audio ' + name + ' HTTP ' + response.status);
         return response.arrayBuffer();
-      }).then(data=>context.decodeAudioData(data));
-      this.cache.set(name,promise);
-      promise.catch(()=>{if(this.cache.get(name)===promise)this.cache.delete(name);});
+      }).then(data => this.ctx.decodeAudioData(data));
+      this.cache.set(name, promise);
+      promise.catch(() => { if (this.cache.get(name) === promise) this.cache.delete(name); });
     }
     return promise;
   }
-  scene(key) {
-    if(!Object.prototype.hasOwnProperty.call(durations,key) || this.disposed)return;
-    if(this.key===key){if(this.enabled)this.startScene();return;}
-    this.key=key;this.index=0;this.revision++;this.hitEpoch++;
-    this.request=null;
-    for(const voice of this.voices)this.retire(voice,.12);
-    if(this.active?.key===key){
-      this.active.entranceId++;
-      this.active.sung=false;
-      ramp(this.active.bed.gain,.84,this.ctx.currentTime,.15);
-      this.balance(this.active);
+
+  scene(key, {restart = false} = {}) {
+    if (!has(beds, key) || this.disposed) return;
+    if (this.key !== key || restart) {
+      this.key = key;
+      this.index = 0;
+      this.bedRequest = null;
+      this.clearCues();
+      this.clearVoice();
+      this.leaveBed();
+      const keep = ['map', beds[key].file || key, key + '-voice'];
+      for (const name of this.cache.keys()) {
+        if (!has(cues, name) && !keep.includes(name)) this.cache.delete(name);
+      }
     }
-    for(const name of this.cache.keys()){
-      if(!hits.has(name) && ![track(key),key+'-accent',key+'-voice'].includes(name))this.cache.delete(name);
+    this.startPlayback();
+  }
+
+  leaveBed() {
+    const bed = this.active;
+    if (!bed) return;
+    this.active = null;
+    const now = this.ctx.currentTime;
+    if (bed.start > now) {
+      bed.source.stop(now);
+      return;
     }
-    if(this.enabled)this.startScene();
+    // The next track starts after this fade, even during rapid navigation.
+    this.bedReadyAt = now + .30;
+    ramp(bed.gain.gain, 0, now, .29);
+    bed.source.stop(this.bedReadyAt);
   }
-  startScene() {
-    const ctx=this.ctx,key=this.key,revision=this.revision;
-    if(!ctx || this.disposed || this.active?.key===key || this.request===key)return;
-    this.request=key;
-    this.buffer(track(key)).then(buffer=>{
-      if(this.disposed || this.revision!==revision)return;
-      const t=ctx.currentTime;
-      const group={key,group:ctx.createGain(),bed:ctx.createGain(),start:t+.025,duration:durations[key],parts:[],sung:false,entranceId:0};
-      group.group.gain.value=0;group.bed.gain.value=.84;group.bed.connect(group.group).connect(this.master);
-      const main=this.loop(buffer,group.bed,group,group.start);group.parts.push(main);
-      this.active?.fade();this.active=group;
-      group.fade=()=>{
-        ramp(group.group.gain,0,ctx.currentTime,.36);
-        group.parts.forEach(source=>{try{source.stop(ctx.currentTime+.38);}catch{}});
-        main.addEventListener('ended',()=>{group.group.disconnect();group.bed.disconnect();group.accent?.disconnect();},{once:true});
-      };
-      ramp(group.group.gain,1,t,.38);
-      if(layered.has(key))this.buffer(key+'-accent').then(stem=>{
-        if(this.active!==group || this.disposed)return;
-        group.accent=ctx.createGain();group.accent.gain.value=0;group.accent.connect(group.bed);
-        group.parts.push(this.loop(stem,group.accent,group,Math.max(group.start,ctx.currentTime+.025)));
-        this.balance(group);
-      }).catch(()=>{});
-      this.balance(group);this.entrance(group);
-    }).catch(()=>{}).finally(()=>{if(this.revision===revision)this.request=null;});
+
+  startPlayback() {
+    if (!this.canPlay()) return;
+    this.startBed();
+    this.entrance();
   }
-  loop(buffer,node,group,when) {
-    const source=this.ctx.createBufferSource();source.buffer=buffer;source.loop=true;
-    source.loopEnd=Math.min(group.duration,buffer.duration);source.connect(node);
-    source.onended=()=>source.disconnect();
-    source.start(when,Math.max(0,when-group.start)%source.loopEnd);
-    return source;
+
+  startBed() {
+    if (this.active || this.bedRequest) return;
+    const key = this.key, bed = beds[key], request = {};
+    this.bedRequest = request;
+    this.buffer(bed.file || key).then(buffer => {
+      if (this.bedRequest !== request || !this.canPlay()) return;
+      const now = this.ctx.currentTime;
+      const start = Math.max(now + .02, this.bedReadyAt);
+      const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      source.loopEnd = Math.min(bed.duration, buffer.duration);
+      gain.gain.value = 0;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(bed.gain, start + .58);
+      source.connect(gain).connect(this.music);
+      source.onended = () => { source.disconnect(); gain.disconnect(); };
+      source.start(start);
+      this.active = {source, gain, start};
+    }).catch(() => {}).finally(() => {
+      if (this.bedRequest === request) this.bedRequest = null;
+    });
   }
+
   act(index) {
-    const n=Math.max(0,Math.min(2,Math.floor(Number(index)||0)));
-    if(this.index===n)return;
-    this.index=n;
-    const group=this.active;
-    if(group?.key===this.key){
-      if(n<2 && group.sung){
-        group.entranceId++;
-        group.sung=false;
-        for(const voice of this.voices)this.retire(voice,.1);
-      }
-      this.balance(group);this.entrance(group);
+    const n = Math.max(0, Math.min(2, Math.floor(Number(index) || 0)));
+    if (this.index === n) return;
+    this.index = n;
+    if (n < 2) this.clearVoice();
+    this.entrance();
+  }
+
+  entrance() {
+    const key = this.key;
+    if (this.index !== 2 || !has(vocals, key) ||
+      this.voicePlayed || this.voiceRequest || !this.canPlay()) return;
+
+    const request = {};
+    this.voiceRequest = request;
+    this.buffer(key + '-voice').then(buffer => {
+      if (this.voiceRequest !== request || !this.canPlay()) return;
+      const now = this.ctx.currentTime;
+      // Wujiapo's bed already contains a different singer. Fade it out ahead of the entrance.
+      this.mixForVoice(true);
+      this.voicePlayed = true;
+      const voice = this.oneShot(buffer, vocals[key], this.master, now + .19);
+      this.voice = voice;
+      voice.source.addEventListener('ended', () => {
+        if (this.voice !== voice || this.disposed) return;
+        this.voice = null;
+        this.mixForVoice(false);
+      }, {once: true});
+    }).catch(() => {}).finally(() => {
+      if (this.voiceRequest === request) this.voiceRequest = null;
+    });
+  }
+
+  mixForVoice(playing) {
+    const now = this.ctx.currentTime;
+    ramp(this.music.gain, playing ? (this.key === 'wjiapo' ? 0 : .10) : 1,
+      now, playing ? .17 : .75);
+    ramp(this.effects.gain, playing ? .42 : 1, now, playing ? .12 : .40);
+  }
+
+  clearVoice() {
+    this.voiceRequest = null;
+    this.voicePlayed = false;
+    if (!this.voice) return;
+    this.retire(this.voice, .12);
+    this.voice = null;
+    this.mixForVoice(false);
+  }
+
+  oneShot(buffer, level, destination, start, length = buffer.duration) {
+    const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    source.buffer = buffer;
+    gain.gain.value = level;
+    if (length < buffer.duration) {
+      gain.gain.setValueAtTime(level, start + length - .12);
+      gain.gain.linearRampToValueAtTime(0, start + length);
     }
+    source.connect(gain).connect(destination);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.start(start, 0, length);
+    return {source, gain};
   }
-  balance(group) {
-    if(group?.accent)ramp(group.accent.gain,[0,.38,.78][this.index],this.ctx.currentTime,.48);
+
+  retire(item, seconds) {
+    if (item.stopping) return;
+    item.stopping = true;
+    ramp(item.gain.gain, 0, this.ctx.currentTime, seconds);
+    item.source.stop(this.ctx.currentTime + seconds);
   }
-  entrance(group) {
-    if(this.index!==2 || !sung.has(group.key) || group.sung)return;
-    group.sung=true;const id=++group.entranceId;
-    this.buffer(group.key+'-voice').then(buffer=>{
-      if(this.disposed || this.active!==group || this.index!==2 || this.key!==group.key || group.entranceId!==id)return;
-      const t=this.ctx.currentTime;
-      const v=this.oneShot(buffer,.98,this.voices);
-      ramp(group.bed.gain,.29,t,.12);
-      v.source.addEventListener('ended',()=>{
-        if(this.active===group && !this.disposed && ![...this.voices].some(item=>item!==v&&!item.stopping))
-          ramp(group.bed.gain,.84,this.ctx.currentTime,.33);
-      },{once:true});
-    }).catch(()=>{if(this.active===group)group.sung=false;});
+
+  clearCues() {
+    this.hitEpoch++;
+    this.lastCue.clear();
+    for (const item of this.fx) this.retire(item, .04);
+    if (this.phraseDuck) ramp(this.phraseDuck.gain, 1, this.ctx.currentTime, .15);
   }
-  oneShot(buffer,value,pool) {
-    const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();
-    source.buffer=buffer;gain.gain.value=value;source.connect(gain).connect(this.master);
-    const item={source,gain};pool.add(item);
-    source.onended=()=>{pool.delete(item);source.disconnect();gain.disconnect();};
-    source.start();return item;
-  }
-  retire(item,seconds) {
-    if(item.stopping)return;
-    item.stopping=true;
-    ramp(item.gain.gain,0,this.ctx.currentTime,seconds);
-    try{item.source.stop(this.ctx.currentTime+seconds+.01);}catch{}
-  }
+
   cue(name) {
-    if(!hits.has(name)||!this.ctx||this.paused||this.muted||this.away||document.hidden)return;
-    const epoch=this.hitEpoch,requested=performance.now();
-    this.buffer(name).then(buffer=>{
-      if(this.hitEpoch!==epoch||!this.enabled||this.disposed||this.paused||this.muted||this.away||document.hidden||performance.now()-requested>450)return;
-      const playing=[...this.fx].filter(s=>!s.stopping);
-      if(playing.length>=7)this.retire(playing[0],.024);
-      this.oneShot(buffer,name.startsWith('qin') ? 1 : .82,this.fx);
-      const group=this.active;
-      if(name.startsWith('qin') && group && !this.voices.size){
-        const t=this.ctx.currentTime;
-        ramp(group.bed.gain,.27,t,.035);
-        group.bed.gain.setValueAtTime(.27,t+.53);
-        group.bed.gain.linearRampToValueAtTime(.84,t+.98);
+    if (!has(cues, name) || !this.ctx || this.disposed || this.paused ||
+      this.muted || this.away || document.hidden) return;
+
+    const cue = cues[name], epoch = this.hitEpoch, requested = performance.now();
+    if (requested - (this.lastCue.get(name) ?? -Infinity) < cue.interval * 1000) return;
+    this.lastCue.set(name, requested);
+    this.buffer(name).then(buffer => {
+      if (this.hitEpoch !== epoch || !this.canPlay() || this.muted || performance.now() - requested > 450) return;
+      const playing = [...this.fx].filter(item => !item.stopping && item.group === cue.group);
+      if (playing.length >= cueLimits[cue.group]) this.retire(playing[0], .04);
+      const now = this.ctx.currentTime;
+      const length = Math.min(buffer.duration, cue.length ?? buffer.duration);
+      const item = this.oneShot(buffer, cue.gain, this.effects, now, length);
+      item.group = cue.group;
+      this.fx.add(item);
+      item.source.addEventListener('ended', () => this.fx.delete(item), {once: true});
+      if (cue.group === 'qin') {
+        const gain = this.phraseDuck.gain;
+        ramp(gain, .20, now, .03);
+        gain.setValueAtTime(.20, now + 1.22);
+        gain.linearRampToValueAtTime(1, now + 1.75);
       }
-    }).catch(()=>{});
+    }).catch(() => {});
   }
-  pause(value) {this.paused=Boolean(value);this.hitEpoch++;this.syncPower();}
-  mute(value) {this.muted=Boolean(value);this.hitEpoch++;this.syncPower();}
+
+  pause(value) {
+    this.paused = Boolean(value);
+    this.syncPower();
+  }
+  mute(value) {
+    this.muted = Boolean(value);
+    this.syncPower();
+  }
   syncPower() {
-    if(!this.ctx||this.disposed)return;
+    if (!this.ctx || this.disposed) return;
     clearTimeout(this.sleepTimer);
-    const ctx=this.ctx,sleep=this.paused||document.hidden||this.away;
-    ramp(this.master.gain,sleep||this.muted ? 0 : .82,ctx.currentTime,.035);
-    if(sleep){
-      if(document.hidden||this.away)ctx.suspend().catch(()=>{});
-      else this.sleepTimer=setTimeout(()=>{if(!this.disposed&&this.paused)ctx.suspend().catch(()=>{});},55);
-    }else if(this.enabled){
-      if(ctx.state!=='running')ctx.resume().then(()=>this.startScene(),()=>{});
-      else this.startScene();
+    const ctx = this.ctx, sleep = this.paused || document.hidden || this.away;
+    ramp(this.master.gain, sleep || this.muted ? 0 : masterLevel, ctx.currentTime, .035);
+    if (sleep || this.muted) this.clearCues();
+    if (sleep) {
+      if (document.hidden || this.away) ctx.suspend().catch(() => {});
+      else this.sleepTimer = setTimeout(() => {
+        if (!this.disposed && this.paused) ctx.suspend().catch(() => {});
+      }, 55);
+    } else if (this.enabled) {
+      if (ctx.state !== 'running') ctx.resume().then(() => this.startPlayback(), () => {});
+      else this.startPlayback();
     }
   }
+
   dispose() {
-    this.disposed=true;this.revision++;this.hitEpoch++;clearTimeout(this.sleepTimer);
-    for(const e of ['pointerdown','pointerup','keydown','touchend'])window.removeEventListener(e,this.gesture,true);
-    document.removeEventListener('visibilitychange',this.visibility);
-    window.removeEventListener('pagehide',this.leave);window.removeEventListener('pageshow',this.return);
-    this.cache.clear();this.ctx?.close().catch(()=>{});
+    this.disposed = true;
+    clearTimeout(this.sleepTimer);
+    for (const event of ['pointerdown', 'pointerup', 'keydown', 'touchend']) {
+      window.removeEventListener(event, this.gesture, true);
+    }
+    document.removeEventListener('visibilitychange', this.visibility);
+    window.removeEventListener('pagehide', this.leave);
+    window.removeEventListener('pageshow', this.return);
+    this.cache.clear();
+    this.ctx?.close().catch(() => {});
   }
 }
