@@ -1,0 +1,5 @@
+# The browser game and its runtime assets are all in web/.
+/*
+!/web
+!/web/**
+!/vercel.json

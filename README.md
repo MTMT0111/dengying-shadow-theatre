@@ -1,6 +1,6 @@
 # 灯影录 · 万象戏匣
 
-[进入山水戏图 · 在线试玩](https://mtmt0111.github.io/dengying-shadow-theatre/)　[Windows 离线版与有声实机录像](https://github.com/MTMT0111/dengying-shadow-theatre/releases/tag/v0.2.0-playtest)
+[Vercel 在线试玩](https://dengying-shadow-theatre.vercel.app/)　[进入山水戏图 · 在线试玩](https://mtmt0111.github.io/dengying-shadow-theatre/)　[Windows 离线版与有声实机录像](https://github.com/MTMT0111/dengying-shadow-theatre/releases/tag/v0.2.0-playtest)
 
 带着戏箱沿桥路走，到一处戏台，接过一根影签。角色的关节、幕后的灯和台上的锣鼓，一起回应你的动作。七折均可单独开演，收场后可直接接下一折。第一次点击或按键后响起真人演奏；戏印保存在当前浏览器中。
 
