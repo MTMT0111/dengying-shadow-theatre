@@ -76,6 +76,7 @@ html,body,#stage{width:100%;height:100%;margin:0;overflow:hidden}
 .mobile-buttons button.active{background:#90523a;color:#fff3cc}
 .mobile-buttons button:disabled{opacity:.55;cursor:default}
 .mobile-panel[data-kind="dialogue"] button[data-action^="option:"]{grid-column:1/-1;text-align:left;padding-inline:10px}
+.mobile-panel[data-kind="rhythm"] .mobile-input{max-height:none}
 .mobile-panel[data-kind="rhythm"] .mobile-buttons,.mobile-score{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .mobile-panel[data-kind="rhythm"] button:not([data-lane]){grid-column:1/-1}
 .mobile-buttons button[data-lane]{min-height:48px;touch-action:none;white-space:pre-line}
