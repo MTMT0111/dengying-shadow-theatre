@@ -53,7 +53,7 @@ export class Ferry extends Stage{
     this.focus=this.pointerTip();
   }
   pointerTip(){
-    if(this.act===0)return pt(this.playerX+101+(this.step?22:74*this.progress),this.step?566-91*this.progress:559);
+    if(this.act===0)return pt(this.playerX+(this.step?123:69+52*this.progress),this.step?566-91*this.progress:551);
     if(this.act===1)return pt(this.playerX+80,443+151*(this.step===1?1-this.progress:this.progress));
     if(!this.step)return pt(876,495);
     return pt(857+(this.step===2?this.progress*124:0),this.step===1?516-this.progress*127:389);
@@ -71,6 +71,7 @@ export class Ferry extends Stage{
     if(this.lock||this.transition)return;
     const signed=(dx*this.dx+dy*this.dy)/(this.distance*(this.assisted?.78:1));
     this.progress=clamp(this.progress+signed,0,1);
+    if(this.phase==='hang')this.playerX=770+82*this.progress;
     if(this.phase==='turnCoin'){
       const count=[.25,.55,.86].filter(t=>this.progress>=t).length;
       while(this.marks<count){this.marks++;this.sound('coin');}
@@ -82,7 +83,6 @@ export class Ferry extends Stage{
   up(){if(this.progress>.88)this.finishStroke();}
   tick(dt,held){
     this.stroke(horizontal(held)*148*dt,vertical(held)*148*dt);
-    if(this.act===2&&this.step===2){this.playerX=770+82*this.progress;this.focus=this.pointerTip();}
     if(this.act===1){
       const earned=this.step===0?this.progress*.47:this.step===1?.47:.47+.53*this.progress;
       this.tide=Math.max(this.tide,earned);this.playerX=495+this.tide*303;
