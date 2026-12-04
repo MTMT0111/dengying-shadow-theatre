@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#efe9db">
+  <title>灯影录 · 万象戏匣｜长亭递伞</title>
+  <link rel="stylesheet" href="game/style.css">
+  <script defer src="game/art.js"></script>
+  <script defer src="game/audio.js"></script>
+  <script defer src="game/engine.js"></script>
+  <script defer src="game/ui.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-lamp" viewBox="0 0 24 24"><path d="M12 2c1.6 3.7 4.4 5.6 3.2 8a3.5 3.5 0 0 1-6.5-1.4C8.8 6.4 11.1 5 12 2ZM4 13h16c-.8 4.4-4.1 5.7-8 5.7S5 17.3 4 13ZM12 19v2m-4 1h8"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 3h15a1 1 0 0 1 1 1v17H6a2 2 0 0 1-2-2zm0 15h16M8 3v15m3-11h6m-6 4h4"/></symbol>
+    <symbol id="i-rods" viewBox="0 0 24 24"><path d="m4 21 11-15M11 22l1-17m6 16-9-14"/><circle cx="15" cy="5" r="2"/><circle cx="12" cy="3" r="1.5"/><circle cx="8" cy="6" r="1.5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-6 7 6-7 6"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  </svg>
+  <header class="mast">
+    <div class="mast-inner">
+      <div class="brand"><span class="brand-seal" aria-hidden="true">萬象<br>戲匣</span><strong>灯影录</strong><span class="brand-sub">万象戏匣</span></div>
+      <nav aria-label="戏匣导航"><button class="nav-item selected" id="stage-tab" aria-current="page">戏台</button><button class="nav-item" data-panel="book">戏本</button><button class="nav-item" data-panel="guide">操杆谱</button></nav>
+      <div class="tools"><button id="sound" class="icon-button" title="关闭戏台声音" aria-label="关闭戏台声音" aria-pressed="true"><svg><use href="#i-sound"/></svg></button><button id="fullscreen" class="icon-button" title="全屏" aria-label="全屏"><svg><use href="#i-full"/></svg></button></div>
+    </div>
+  </header>
+  <main>
+    <div class="location"><span>万象戏楼</span><i>/</i><span>烟雨江南</span><i>/</i><b>长亭递伞</b></div>
+    <div class="workspace">
+      <section class="theatre" aria-label="交互皮影戏台">
+        <div class="stage-bar"><span class="stage-name"><i class="ember"></i>江南影台</span><span id="scene-space">阴台 · 候场</span></div>
+        <div class="canvas-wrap"><canvas id="stage" width="1200" height="620" aria-label="长亭石桥前，掌灯人以三杆操纵执伞影偶。实时操作指引显示在戏台下方。"></canvas></div>
+        <div class="stage-caption"><div><span class="voice" id="voice">戏白</span><span id="caption" aria-live="polite">“过了这座亭，再送你一程。”</span></div><button id="pause" class="stage-button" title="暂停操演" aria-label="暂停操演" hidden><svg><use href="#i-pause"/></svg></button></div>
+      </section>
+      <aside class="playbill">
+        <div class="bill-intro"><div class="fold-label"><span class="fold-line"></span> 第一折 <span class="fold-dot">◆</span> 文戏</div>
+          <h1>长亭递伞</h1><p class="subtitle">一把纸伞，两个人的去留。</p></div>
+        <div class="bill-rule"><span>◆</span></div>
+        <div id="story-area"><h2 id="cue-title">今折戏文</h2><p class="story" id="story">长亭雨起，戏卷偏偏缺了送别的最后一笔。你执三根竹杆，替亭中人把这柄伞稳稳送到她手里。</p></div>
+        <div class="meters" id="meters" hidden>
+          <div class="meter-row"><span>前手</span><div class="track"><i id="front-value"></i><b id="front-goal"></b></div><output id="front-num">0°</output></div>
+          <div class="meter-row"><span>后手</span><div class="track"><i id="back-value"></i><b id="back-goal"></b></div><output id="back-num">0°</output></div>
+          <div class="meter-row oil"><span>灯油</span><div class="track"><i id="oil-value"></i></div><output id="oil-num">100</output></div>
+        </div>
+        <div class="steps" id="steps"><h2>本折戏路</h2><ol><li>点灯入幕</li><li>执伞定势</li><li>离幕避风</li><li>递伞定场</li></ol></div>
+        <div class="actions"><button class="primary" id="start"><svg><use href="#i-lamp"/></svg><span>点灯入戏</span><svg class="tail"><use href="#i-arrow"/></svg></button>
+        <div id="choices" hidden><button class="primary" data-ending="farewell">依戏作别 <span>→</span></button><button class="secondary" data-ending="together">同执一伞 <span>→</span></button></div>
+        <div id="ending-actions" hidden><button class="primary" id="replay">再演一折 <span>↻</span></button><button class="text-action" data-panel="review">查看身段评点 ↗</button></div>
+        <div id="steady" hidden><div class="steady-label"><span id="steady-label">松杆定势</span><output id="steady-num">0%</output></div><div class="track"><i id="steady-value"></i></div></div></div>
+      </aside>
+      <section class="rod-console" aria-label="可按住的操杆按钮">
+        <div class="console-head"><h2><svg><use href="#i-rods"/></svg>操杆台</h2><button class="text-action" data-panel="guide">查看杆谱 ↗</button></div>
+        <div class="rod-grid">
+          <div class="rod-group"><div class="rod-name">主杆 <small>移步</small></div><div><button data-key="KeyA" aria-label="主杆向左"><kbd>A</kbd><span>左</span></button><button data-key="KeyD" aria-label="主杆向右"><kbd>D</kbd><span>右</span></button></div></div>
+          <div class="rod-group"><div class="rod-name">前手 <small>执伞</small></div><div><button data-key="KeyU" aria-label="前手抬"><kbd>U</kbd><span>抬</span></button><button data-key="KeyJ" aria-label="前手落"><kbd>J</kbd><span>落</span></button></div></div>
+          <div class="rod-group"><div class="rod-name">后手 <small>托伞</small></div><div><button data-key="KeyI" aria-label="后手抬"><kbd>I</kbd><span>抬</span></button><button data-key="KeyK" aria-label="后手落"><kbd>K</kbd><span>落</span></button></div></div>
+          <div class="rod-group"><div class="rod-name">幕深 <small>避风</small></div><div><button data-key="Shift" aria-label="按住离幕，松开贴幕"><kbd>Shift</kbd><span>离幕</span></button></div></div>
+        </div>
+      </section>
+    </div>
+    <footer><span>灯影录 · 万象戏匣</span><span>初筛试演本 <i>／</i> 文戏一折</span></footer>
+  </main>
+  <dialog id="folio" aria-labelledby="folio-title"><div class="folio-head"><span class="fold-label">万象戏匣</span><button id="close-folio" class="icon-button" aria-label="合上"><svg><use href="#i-close"/></svg></button></div><h2 id="folio-title"></h2><div id="folio-body"></div></dialog>
+  <noscript>请开启浏览器 JavaScript 以操演这折皮影戏。</noscript>
+</body>
+</html>

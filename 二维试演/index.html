@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151f39">
+<title>借火渡 · 灯影录</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="assets/渡口.jpg" as="image">
+<link rel="stylesheet" href="戏幕.css">
+<script defer src="engine.js"></script>
+<script defer src="stage.js"></script>
+<script defer src="sound.js"></script>
+<script defer src="screen.js"></script>
+</head>
+<body>
+<svg class="symbol-sheet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="ico-lamp" viewBox="0 0 24 24"><path d="M12.6 2.2c.5 3.4 4 5.2 2.8 7.5a3.8 3.8 0 0 1-6.9-.3c-.6-1.9 1.5-3.1 1.9-5.1l1.1 2.3zM3.3 13.2h17.4c-1.7 3.5-4.2 5-8.7 5s-7.1-1.5-8.7-5zM12 18.4V21m-4.1.6h8.2"/></symbol>
+<symbol id="ico-sound" viewBox="0 0 24 24"><path d="M3 9.5h3.9l4.6-4v13l-4.6-4H3zm12-1c2 2 2 5 0 7m3-10c3.7 3.4 3.7 9.6 0 13"/></symbol>
+<symbol id="ico-muted" viewBox="0 0 24 24"><path d="M3 9.5h3.9l4.6-4v13l-4.6-4H3zm12.5 0 5 5m0-5-5 5"/></symbol>
+<symbol id="ico-full" viewBox="0 0 24 24"><path d="M3.5 9V3.5H9m6 0h5.5V9m0 6v5.5H15m-6 0H3.5V15"/></symbol>
+<symbol id="ico-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="2.8"/></symbol>
+<symbol id="ico-book" viewBox="0 0 24 24"><path d="M3 5.8c3.5-.8 6.7-.2 9 2.1 2.3-2.3 5.5-2.9 9-2.1v12.5c-3.5-.8-6.7-.3-9 2-2.3-2.3-5.5-2.8-9-2zm9 2.3v12m-6.5-11 3.4.8m6.1.1 3.3-.8"/></symbol>
+<symbol id="ico-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</defs></svg>
+<main id="theatre" data-phase="title">
+<canvas id="stage" aria-label="渡口皮影戏台，支持拖动操杆"></canvas>
+<div class="tint" aria-hidden="true"></div>
+<img id="cover-figure" src="assets/封面渡娘.png" alt="" aria-hidden="true">
+<div class="paperlight" aria-hidden="true"></div>
+<header>
+ <div class="brand"><span class="seal" aria-hidden="true">万象<br>戏匣</span><span>灯影录</span></div>
+ <div class="tools"><button id="sound" class="icon" type="button" aria-label="关闭声音" title="关闭声音"><svg><use href="#ico-sound"/></svg></button><button id="fullscreen" class="icon" type="button" aria-label="全屏显示" title="全屏显示"><svg><use href="#ico-full"/></svg></button><button id="pause" class="icon" type="button" aria-label="暂停演出" title="暂停演出" hidden><svg><use href="#ico-pause"/></svg></button></div>
+</header>
+<section class="opening" id="home" aria-label="借火渡开场">
+ <div class="rubric"><i></i><span>烟雨江南</span><em></em><span>第一折</span></div>
+ <h1><img src="assets/片名.png" alt="借火渡"></h1>
+ <p>“借我一趟火，过了河，照我一程。”</p>
+ <div class="home-actions"><button class="main-button" id="start" type="button"><svg><use href="#ico-lamp"/></svg>点灯开戏</button><button class="text-button" id="help" type="button"><svg><use href="#ico-book"/></svg>操杆谱</button></div>
+</section>
+<div id="signature" class="signature"><span></span>万象班新编影戏</div>
+<section id="play" hidden aria-label="当前演出">
+ <div class="act-tag" id="act-tag"></div>
+ <button type="button" id="skip" class="skip" hidden>略过对白</button>
+ <div class="dialogue" id="dialogue" hidden><span id="speaker"></span><p id="line"></p></div>
+ <div class="playbar" id="playbar" hidden>
+  <div class="guidance"><span class="phase-count" id="beat"></span><strong id="verb"></strong><span id="hint"></span></div>
+  <div id="handles" class="handles" aria-label="操杆控件"></div>
+ </div>
+</section>
+<section id="ending" class="ending" hidden aria-labelledby="end-heading">
+ <div class="rubric"><i></i><span>渡钱入匣</span></div><h2 id="end-heading">一灯，两双手</h2><p>小满翻过方孔钱，钱缘有三道锉口。<br>这枚钱，得去永和茶馆问一问。</p>
+ <div class="home-actions"><button class="main-button" id="again" type="button"><svg><use href="#ico-lamp"/></svg>再演一回</button><button class="text-button" id="return-home" type="button">收戏</button></div>
+</section>
+<dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-inner"><button class="icon close" id="close-sheet" aria-label="合上戏谱" title="合上戏谱"><svg><use href="#ico-close"/></svg></button><span class="small-mark">万象班　／　借火渡</span><h2 id="sheet-title">操杆谱</h2>
+<p id="sheet-lead">每一拍，只管手里这根杆。</p>
+<ol class="score"><li><b>捻杆</b><span>左右转，等两道腕影分开，再松手。</span></li><li><b>接灯</b><span>抬手对准灯柄，两边相合时松开。</span></li><li><b>撑渡</b><span>举篙，再向下压。看浪让一拍，两篙送船靠岸。</span></li></ol>
+<p class="input-note">手指或鼠标可直接拖戏幕，也可按住幕下的操杆键。键盘使用方向键，空格合手，Esc 暂停。</p>
+<button id="easy" type="button" class="easy" role="switch" aria-checked="false"><span>等拍模式<small>灯停稳，举好第二篙后浪退。</small></span><span class="switch"><i></i></span></button>
+<div class="sheet-actions"><button type="button" id="continue" class="main-button">合上戏谱</button><button type="button" id="reset" class="minor" hidden>重新开戏</button></div></div></dialog>
+<p class="sr" role="status" aria-live="polite" id="announcer"></p>
+<noscript>请开启浏览器的 JavaScript 以操演皮影。</noscript>
+</main>
+</body></html>

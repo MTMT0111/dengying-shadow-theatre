@@ -1,0 +1,27 @@
+{
+  "backend": "torch-cuda",
+  "canvas": [
+    768,
+    640
+  ],
+  "case": "mid",
+  "compute_capability": [
+    12,
+    0
+  ],
+  "cuda_version": "13.0",
+  "device": "NVIDIA GeForce RTX 5090",
+  "device_total_bytes": 33668988928,
+  "distance_mm": 18,
+  "gpu_peak_allocated_bytes": 47185920,
+  "input_sha256": "39e9b450eceab0aa7d91555f275130557ccfe3184d6d308b5a0415f545020ac1",
+  "offset_px": [
+    4,
+    2
+  ],
+  "png_sha256": "8e69bc3e66e87543d7b8d7fb226f34b9a90f07861a372428e914f645545dbb2e",
+  "projection_seconds": 0.001084,
+  "rgb_sha256": "7faaa8897ff0e20bfce544cda0b0ea5f3b63372bd64e19618e3007db70680516",
+  "sigma_px": 3.5,
+  "torch_version": "2.12.1+cu130"
+}

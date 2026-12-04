@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 29
+  productGUID: d85be99e17aa44ad8116872be1430f34
+  companyName: Lantern Theatre
+  productName: 灯影录 · 长亭递伞
+  bundleVersion: 0.1.0
+  defaultScreenWidth: 1280
+  defaultScreenHeight: 720
+  defaultScreenWidthWeb: 1280
+  defaultScreenHeightWeb: 720
+  m_ActiveColorSpace: 1
+  activeInputHandler: 0
+  runInBackground: 0
+  resizableWindow: 1
+  fullscreenMode: 3
+  allowFullscreenSwitch: 1
+  usePlayerLog: 1
+  applicationIdentifier:
+    Standalone: studio.lanterntheatre.rehearsal
+  scriptingBackend:
+    Standalone: 0
