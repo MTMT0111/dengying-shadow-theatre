@@ -74,7 +74,7 @@ export class Ferry extends Stage{
     if(this.phase==='hang')this.playerX=770+82*this.progress;
     if(this.phase==='turnCoin'){
       const count=[.25,.55,.86].filter(t=>this.progress>=t).length;
-      while(this.marks<count){this.marks++;this.sound('coin');}
+      if(this.marks<count){this.marks=count;this.sound('coin');}
     }
     this.focus=this.pointerTip();if(this.progress>.997)this.finishStroke();
   }

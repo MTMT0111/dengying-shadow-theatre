@@ -113,7 +113,7 @@ async function enter(key){
   if(!route.includes(key))return;
   const version=loading(key);
   store('dengying.visited',true);openSound();currentHint='';scene=null;act=0;
-  sound.scene(key);
+  sound.scene(key,{restart:true});
   try{
     await prepareStage(key,v=>{if(version===generation)$('loadBar').value=v;});
     if(version!==generation)return;

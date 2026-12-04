@@ -25,7 +25,7 @@ export class Battle extends Stage{
       this.open=true;this.shots=[];this.phaseTo(1,'gate',gates[Number(this.fire)]);this.sound('light');
     }
   }
-  jump(){if(!this.lift&&!this.stun){this.vy=this.fire?580:647;this.lift=.1;this.sound(this.fire?'wood':'water');}}
+  jump(){if(!this.lift&&!this.stun){this.vy=this.fire?580:647;this.lift=.1;this.sound('wood');}}
   edge(code){
     if(upKeys.includes(code))this.jump();
     if(actionKeys.includes(code)||code==='KeyJ')this.perform();
@@ -78,7 +78,7 @@ export class Battle extends Stage{
   hurt(e){
     if(e.hp<=0||e.tag===this.swing)return;e.tag=this.swing;e.hp--;e.blink=.38;e.windup=e.rush=0;e.rest=.78;
     e.x=clamp(e.x+this.face*(e.kind===2?20:36),260,1820);this.spark={x:e.x,y:e.y-e.h*.53,t:.4};
-    if(!e.hp){e.fade=.72;this.victories++;}this.sound(e.hp?'wood':'gong');
+    if(!e.hp){e.fade=.72;this.victories++;}this.sound(e.hp?'wood':'light');
   }
   stagger(d){
     if(this.ward>0)return;
