@@ -1,4 +1,5 @@
 import catalog from './assets/art/catalog.js';
+import {eastSea,leaveEastSea,groundPrint,leatherPart,mountEastSea,mountLeather,unmountEastSea} from './nezha-scenery.js';
 
 const assetRoot = new URL('./assets/art/', import.meta.url);
 const screens = new Map();
@@ -87,7 +88,22 @@ export async function prepareStage(key, onProgress) {
   const ids = stageIds(key);
   preparing.set(key, (preparing.get(key) || 0) + 1);
   try {
-    await prepare(ids, onProgress);
+    const sea=key==='nezha';
+    await prepare(ids,sea ? n=>onProgress?.(n*.80) : onProgress);
+    if(sea){
+      // Mount the scenery while the curtain is closed, before input and the
+      // audio downbeat. Yield between plates so the loading view can paint.
+      for(let i=0;i<3;i++){
+        await new Promise(resolve=>setTimeout(resolve,0));
+        const id='nezha-bg-'+(i+1);
+        mountEastSea(screens.get(id),screens.get(id+'-near'),catalog.near[id],i);
+        onProgress?.(.80+(i+1)*.05);
+      }
+      for(const id of ids){
+        if(id.startsWith('nezha-')&&!id.startsWith('nezha-bg-'))mountLeather(screens.get(id),id);
+      }
+      onProgress?.(1);
+    }
   } finally {
     const remaining = preparing.get(key) - 1;
     if (remaining) preparing.set(key, remaining);
@@ -100,6 +116,7 @@ export async function prepareStage(key, onProgress) {
   for (const active of preparing.keys()) for (const id of stageIds(active)) retained.add(id);
   for (const id of screens.keys()) {
     if (retained.has(id)) continue;
+    if(id.startsWith('nezha-bg-'))unmountEastSea(screens.get(id));
     screens.delete(id);
     paintedShadows.delete(id);
     composed.delete(id);
@@ -133,6 +150,10 @@ export function sprite(g, id, x, y, height, mirror = false, angle = 0, alpha = 1
   const width = height * paper.width / paper.height;
   g.save();
   g.globalAlpha *= clamp(alpha);
+  if(id.startsWith('sea-')){
+    g.imageSmoothingQuality='high';
+    groundPrint(g,paper,x,y,height,[.5,1],mirror?-1:1,angle,Math.max(0,710-y));
+  }
   g.translate(x,y); g.rotate(angle); g.scale(mirror ? -1 : 1, 1);
   g.drawImage(paper,-width / 2,-height,width,height);
   g.restore();
@@ -232,6 +253,11 @@ export function background(g, key, act = 0, camera = .5, time = 0) {
   const index=clamp(Math.floor(act),0,2), id=key+'-bg-'+(index+1);
   const plate=screens.get(id), near=screens.get(id+'-near');
   if(!plate || !near) return false;
+  if(key==='nezha'){
+    eastSea(g,plate,near,catalog.near[id],index,camera,time);
+    return true;
+  }
+  leaveEastSea(g);
   const travel=(clamp(camera)-.5)*2;
   const top=catalog.near[id]*H;
   g.save();
@@ -276,11 +302,13 @@ function solveArm(start, goal, upper, lower, side) {
   return point(start.x+ux*along-uy*across,start.y+uy*along+ux*across);
 }
 
-function atPin(g,id,pin,at,scale,angle,flip,shadow) {
+function atPin(g,id,pin,at,scale,angle,flip,shadow,motion) {
   const im=shadow?inkShadow(id):screens.get(id);
   const [w,h]=catalog.sizes[id];
   g.save();g.translate(at.x,at.y);g.rotate(angle);g.scale(scale*flip,scale);
-  g.drawImage(im,-pin[0]*w,-pin[1]*h,w,h);g.restore();
+  if(!shadow&&id.startsWith('nezha-'))leatherPart(g,im,id,-pin[0]*w,-pin[1]*h,w,h,motion);
+  else g.drawImage(im,-pin[0]*w,-pin[1]*h,w,h);
+  g.restore();
 }
 
 function between(g,id,a,b,from,to,flip,shadow) {
@@ -305,7 +333,8 @@ export function puppet(g,key,who,x,y,height,pose={}) {
   if(!rig||!screens.has(rig.body)||height<=0) return null;
   const foot=point(x,y), sole=rig.sole||[.51,.996], [bw,bh]=catalog.sizes[rig.body];
   const natural=partner?-1:1, flip=pose.mirror?-1:pose.facing && Math.sign(pose.facing)!==natural?-1:1;
-  const facing=natural*flip, lean=(pose.lean||0)*RAD, s=Math.sin(lean),c=Math.cos(lean),unit=height/bh;
+  const breathing=key==='nezha'?Math.sin((pose.time||0)*1.85)*.51*(1-clamp(Math.abs(pose.speed||0)/140)):0;
+  const facing=natural*flip, lean=((pose.lean||0)+breathing)*RAD, s=Math.sin(lean),c=Math.cos(lean),unit=height/bh;
   const onBody=uv=>{
     const lx=(uv[0]-sole[0])*bw*unit*flip, ly=(uv[1]-sole[1])*height;
     return point(x+lx*c-ly*s,y+lx*s+ly*c);
@@ -346,6 +375,10 @@ export function puppet(g,key,who,x,y,height,pose={}) {
     }
   }
   g.save();g.globalAlpha*=clamp(pose.alpha??1);
+  if(key==='nezha'){
+    g.imageSmoothingQuality='high';
+    groundPrint(g,screens.get(rig.body),x,y,height,sole,flip,lean,pose.lift||0);
+  }
   if(pose.rods!==false){
     const end=Math.max(837,y+height*.22);
     bamboo(g,shoulder,point(x-facing*height*.19,end),2,.28);
@@ -354,7 +387,10 @@ export function puppet(g,key,who,x,y,height,pose={}) {
   }
   for(const shadow of [true,false]){
     g.save();
-    if(shadow) {g.globalAlpha*=.17+depth*.14;g.translate(3+depth*11,3+depth*5);}
+    if(shadow) {
+      const offset=key==='nezha'?1.7:3;
+      g.globalAlpha*=(key==='nezha'?.12:.17)+depth*.14;g.translate(offset+depth*11,offset+depth*5);
+    }
     else if(depth)g.globalAlpha*=1-depth*.11;
     if(legs){
       atPin(g,key+'-leg-b',rig.legs[3],onBody(rig.legs[1]),unit,lean+(.39*stride+.52*lift)*flip,flip,shadow);
@@ -368,7 +404,7 @@ export function puppet(g,key,who,x,y,height,pose={}) {
     } else if(rig.upper){
       between(g,rig.upper,rig.upperRoot,rig.upperTip,shoulder,elbow,flip,shadow);
     }
-    atPin(g,legs?key+'-stride-core':rig.body,sole,foot,unit,lean,flip,shadow);
+    atPin(g,legs?key+'-stride-core':rig.body,sole,foot,unit,lean,flip,shadow,{time:pose.time,walk});
     if(legs) atPin(g,key+'-leg-a',rig.legs[2],onBody(rig.legs[0]),unit,lean-(.43*stride+.44*lift)*flip,flip,shadow);
     if(rig.twoArms) between(g,rig.upper,rig.upperRoot,rig.upperTip,shoulder,elbow,flip,shadow);
     if(rig.arm) between(g,rig.arm,rig.armRoot,rig.armTip,elbow,front,flip,shadow);

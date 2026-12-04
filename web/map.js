@@ -167,7 +167,7 @@ function chop(ctx,x,y,char,stamped) {
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=stamped?'#ffe7b2':'#c3ab7c';
   ctx.font='bold 13px KaiTi, STKaiti, serif';ctx.fillText(char,0,.8);ctx.restore();
 }
-function sign(ctx, i, time, active, stamped, actionHint) {
+function sign(ctx, i, time, active, stamped) {
   const d=doors[i], w=d.width, h=31, left=-w/2;
   ctx.save();ctx.translate(d.x,d.y);
   // Ends of the lacquered wooden sign are cut inwards like a tiny opera placard.
@@ -180,11 +180,6 @@ function sign(ctx, i, time, active, stamped, actionHint) {
   ctx.font='600 21px KaiTi, STKaiti, SimSun, serif';ctx.fillText(d.name,0,1);
   lamp(ctx,left+13,0,active?1.12:.91,time,active);
   chop(ctx,-left-14,0,d.chop,stamped);
-  if (active && actionHint) {
-    ctx.font='600 15px KaiTi, STKaiti, SimSun, serif';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle='rgba(62,46,32,.85)';ctx.beginPath();ctx.roundRect(-39,20,78,22,10);ctx.fill();
-    ctx.fillStyle='#ffe8b9';ctx.fillText(actionHint,0,31);
-  }
   ctx.restore();
 }
 
@@ -326,7 +321,7 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
       ctx.strokeStyle='#ffdc8a';ctx.lineWidth=1.4;ctx.stroke();
     }
     const active=hovered>=0?hovered:(keyboardFocus||first||node>=0&&node<doors.length?selected:-1);
-    for(let i=0;i<doors.length;i++) if(i!==active)sign(ctx,i,time,false,completed.has(doors[i].key),false);
+    for(let i=0;i<doors.length;i++) if(i!==active)sign(ctx,i,time,false,completed.has(doors[i].key));
     const p=position(), back=previousFeet(p), swing=moving?Math.sin(phase):0;
     const mirror=facing<0;
     for(const [at,w] of [[p,21],[back,28]]){
@@ -337,8 +332,7 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
     const porter=()=>sprite(ctx,'npc-porter',p.x,p.y-Math.abs(swing)*1.7,75,mirror,swing*.023,1);
     if(back.y>p.y){porter();donkey();}else{donkey();porter();}
     if(active>=0){
-      const hint=hovered===active||first?'点灯入戏':keyboardFocus?'回车开演':'';
-      sign(ctx,active,time,true,completed.has(doors[active].key),hint);
+      sign(ctx,active,time,true,completed.has(doors[active].key));
     }
     ctx.restore();
   }

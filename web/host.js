@@ -2,210 +2,189 @@ import {prepareMap,prepareStage,img,sprite,background,puppet} from './art.js';
 import {createMap} from './map.js';
 import {createTheatre} from './theatre.js';
 import {StageSound} from './sound.js';
-import {setupPortrait} from './portrait.js';
 
 const $=id=>document.getElementById(id);
-const canvas=$('screen'), ctx=canvas.getContext('2d',{alpha:false});
+const stage=$('stage'), canvas=$('screen'), output=canvas.getContext('2d',{alpha:false});
+const plate=document.createElement('canvas'), painter=plate.getContext('2d',{alpha:false});
 const names={jiehuodu:'借火渡',nezha:'哪吒闹海',wukong:'三借芭蕉扇',liangzhu:'梁祝',xixiang:'西厢听琴',wjiapo:'武家坡',baishe:'游湖借伞'};
 const route=Object.keys(names);
-const guides={
-  map:'点画中的戏台开演，点桥路带戏班行走。数字 1–7 可直接选戏。',
-  jiehuodu:'按住发亮的签头，顺灯影提腕、压篙、挂灯。方向键也能操签。',
-  nezha:'点敌人或按空格掷圈，点高处或按上方向键起跳。打通后往右入阵。',
-  wukong:'走近妖怪挥棍，对空中的火蛾要跳起来。点敌人也能追上出招。',
-  liangzhu:'走近同伴或发亮的物件，点它演下去。送别时可以选择同行的方式。',
-  xixiang:'走到琴案，听示范，再按先后拨弦。琴弦可以直接点。',
-  wjiapo:'到窑前认物，看纹样，挑出能与对方相合的那半件。',
-  baishe:'到湖边接伞，走近同伴后递伞。两种演法都能抵达断桥。'
-};
-const icons={
-  map:'<path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/>',
-  audio:'<path d="M3 9h4l5-4v14l-5-4H3zM15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/>',
-  silent:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6"/>',
-  full:'<path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/>',
-  pause:'<path d="M8 5v14m8-14v14" stroke-width="2.7"/>'
-};
-function icon(id,key){$(id).innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[key]+'</svg>';}
-icon('mapButton','map');icon('full','full');icon('pause','pause');
-function stored(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
-function store(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
-const remembered=stored('dengying.seals.v1',[]);
-const seals=new Set(Array.isArray(remembered)?remembered.filter(key=>route.includes(key)):[]);
-const sound=new StageSound(), keys=new Set(),coarse=matchMedia('(pointer:coarse)');
-let mode='loading', current='map', act=0, scene=null, map=null, paused=false, pointer=null;
-let generation=0, requestKey='map', cueTime=0, t=0, previous=0, currentHint='';
-let muted=stored('dengying.muted.v1',false)===true;
-function setVolume(){sound.mute(muted);icon('mute',muted?'silent':'audio');$('mute').setAttribute('aria-label',muted?'开启声音':'静音');$('mute').setAttribute('aria-pressed',String(muted));}
-setVolume();
-function openSound(){void sound.unlock();}
-function say(text,seconds=4.1){$('cue').textContent=text;$('cue').classList.toggle('visible',!!text);cueTime=seconds;}
-function resize(){
-  const w=innerWidth,h=innerHeight;
-  const scale=w<h?Math.min(w/1600,h/900):Math.min(Math.max(w/1600,h/900),w/1500,h/845);
-  const width=scale*1600,height=scale*900;
-  document.documentElement.style.setProperty('--w',width+'px');document.documentElement.style.setProperty('--h',height+'px');
-  const density=Math.min(devicePixelRatio||1,2,2000/width);
-  const cw=Math.max(1,Math.round(width*density)),ch=Math.max(1,Math.round(height*density));
-  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
+function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
+function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
+const saved=read('dengying.seals.v1',[]);
+const seals=new Set(Array.isArray(saved)?saved.filter(k=>route.includes(k)):[]);
+const sound=new StageSound(),keys=new Set();
+let mode='loading',current='map',scene=null,map=null,act=0,paused=false,request=0;
+let pointer=null,askedFull=false,muted=read('dengying.muted.v1',false)===true;
+let previous=0,time=0,endTime=0,projection=null;
+sound.mute(muted);
+
+function setMode(next){
+  mode=next;stage.dataset.mode=next;$('loading').hidden=next!=='loading';$('rest').hidden=!paused;
 }
-window.addEventListener('resize',resize);resize();
-function setMode(value){
-  mode=value;$('stage').dataset.mode=value;
-  $('loading').hidden=value!=='loading';$('curtainCall').hidden=value!=='end';
-  $('stageDots').hidden=!['play','end'].includes(value);
-  $('mapButton').hidden=current==='map';
-  $('pad').hidden=!(coarse.matches&&value==='play'&&!paused);
-  $('pause').disabled=value==='loading';$('menu').hidden=!paused;
+function cancelInput(){
+  for(const code of keys)(mode==='map'?map:scene)?.key(code,false);
+  keys.clear();scene?.cancel();pointer=null;
 }
-function releaseInputs(){
-  for(const code of keys){if(mode==='map')map?.key(code,false);else scene?.key(code,false);}
-  for(const code of ['ShiftLeft','ShiftRight'])map?.key(code,false);
-  keys.clear();scene?.cancel?.();pointer=null;
-}
-function resume(){
-  if(!paused)return;
-  paused=false;sound.pause(false);setMode(mode);
-  canvas.focus({preventScroll:true});
-}
-function menu(){
-  if(mode==='loading'||mode==='end')return;
-  if(paused){resume();return;}
-  releaseInputs();paused=true;sound.pause(true);
-  $('menuTitle').textContent=mode==='map'?'选戏':'歇台';
-  $('menuHelp').textContent=mode==='map'?guides.map:(currentHint||guides[current]);
-  for(const id of ['assist','back','replay'])$(id).hidden=mode==='map';
-  $('folds').open=mode==='map';setMode(mode);$('resume').focus({preventScroll:true});
+function focusStage(){canvas.focus({preventScroll:true});}
+function pause(value){
+  if(mode!=='play'&&mode!=='map')return;
+  cancelInput();paused=value;sound.pause(value);$('rest').hidden=!value;focusStage();
 }
 function loading(key){
-  requestKey=key;releaseInputs();paused=false;sound.pause(false);current=key;setMode('loading');
-  $('retry').hidden=true;$('loadBar').hidden=false;$('loadBar').value=0;
-  $('shadow').classList.toggle('active',key!=='map');
-  $('shadow').style.backgroundImage=key==='map'?'none':'url("./assets/shadows/'+key+'.webp")';
-  $('loadTitle').textContent=names[key]||'点灯';
-  say('',0);$('name').textContent=names[key]||'灯影录';$('caption').textContent=key==='map'?'万象戏匣':'';
-  return ++generation;
+  cancelInput();paused=false;sound.pause(false);current=key;scene=null;endTime=0;setMode('loading');
+  $('loadBar').hidden=false;$('loadBar').value=0;$('retry').hidden=true;
+  $('loadInk').style.backgroundImage=key==='map'?'none':'url("./assets/shadows/'+key+'.webp")';
+  return ++request;
 }
-async function showMap(arrival){
-  const version=loading('map');scene=null;
-  sound.scene('map');
+function failed(error,id){
+  if(id!==request)return;
+  console.error(error);$('loadBar').hidden=true;$('retry').hidden=false;$('retry').focus();
+}
+async function openMap(arrival){
+  const id=loading('map');sound.scene('map');
   try{
-    await prepareMap(v=>{if(version===generation)$('loadBar').value=v;});
-    if(version!==generation)return;
-    if(!map)map=createMap({enter, sprite, img,completed:seals});
-    if(arrival!==undefined)map.arrive(arrival);
-    $('surround').style.backgroundImage='url("./assets/art/map.webp")';setMode('map');
-    $('travelStatus').textContent='山水戏图，七处戏台';
-    if(!stored('dengying.visited',false))say('点一处戏台，开演',7);
-    canvas.focus({preventScroll:true});
-  }catch(error){failed(error,version);}
+    await prepareMap(n=>{if(request===id)$('loadBar').value=n;});
+    if(request!==id)return;
+    if(!map)map=createMap({enter,sprite,img,completed:seals});
+    if(arrival)map.arrive(arrival);
+    setMode('map');$('travelStatus').textContent='山水戏图';focusStage();
+  }catch(error){failed(error,id);}
 }
-function failed(error,version){
-  if(version!==generation)return;
-  console.error(error);$('loadTitle').textContent='画幕未展开';$('retry').hidden=false;$('loadBar').hidden=true;
-}
-function sceneAct(next){
-  act=next;$('stageDots').querySelectorAll('i').forEach((el,i)=>el.classList.toggle('lit',i<=next));
-  $('caption').textContent=['第一幕','第二幕','第三幕'][next];
-  if(current==='jiehuodu'&&next===2)sound.scene('bridge');else sound.act(next);
-  $('surround').style.backgroundImage='url("./assets/art/'+current+'-bg-'+(next+1)+'.webp")';
+async function full(){
+  const root=document.documentElement;
+  try{
+    if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+    else await root.webkitRequestFullscreen?.();
+  }catch{/* The canvas still occupies the entire browser viewport. */}
 }
 async function enter(key){
   if(!route.includes(key))return;
-  const version=loading(key);
-  store('dengying.visited',true);openSound();currentHint='';scene=null;act=0;
-  sound.scene(key);
+  if(!askedFull&&navigator.userActivation?.isActive!==false){
+    askedFull=true;void full();
+  }
+  const id=loading(key);act=0;void sound.unlock();sound.scene(key,{restart:true});
   try{
-    await prepareStage(key,v=>{if(version===generation)$('loadBar').value=v;});
-    if(version!==generation)return;
-    scene=createTheatre(key,{img,sprite,background,puppet,
-      sfx:id=>sound.cue(id),act:sceneAct,finish,hint(text){currentHint=text;say(text);}
+    await prepareStage(key,n=>{if(id===request)$('loadBar').value=n;});
+    if(id!==request)return;
+    scene=createTheatre(key,{img,sprite,background,puppet,sfx:name=>sound.cue(name),
+      act(next){act=next;if(key==='jiehuodu'&&next===2)sound.scene('bridge');else sound.act(next);},
+      finish(){
+        if(mode!=='play')return;
+        seals.add(key);save('dengying.seals.v1',[...seals]);cancelInput();
+        endTime=2;setMode('end');$('travelStatus').textContent=names[key]+'，演毕';
+      }
     });
-    setMode('play');$('name').textContent=names[key];canvas.focus({preventScroll:true});
-  }catch(error){failed(error,version);}
+    setMode('play');$('travelStatus').textContent=names[key];focusStage();
+  }catch(error){failed(error,id);}
 }
-function finish(){
-  if(mode!=='play')return;
-  seals.add(current);store('dengying.seals.v1',Array.from(seals));releaseInputs();say('',0);setMode('end');
-  $('endTitle').textContent=seals.size===7?'七灯齐明':names[current];$('continue').textContent=seals.size===7?'看七灯':'下一折';
-  $('curtainCall').style.setProperty('--leather','url("./assets/shadows/'+current+'.webp")');
-  $('travelStatus').textContent='演毕，已得'+seals.size+'枚戏印';
-  $('continue').focus({preventScroll:true});
+$('retry').onclick=()=>current==='map'?openMap():enter(current);
+
+// Extend only the outer painted margins on monitors wider or taller than the
+// original composition. Puppets in the central playing area keep their proportions.
+function resize(){
+  const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
+  const density=Math.min(devicePixelRatio||1,2,2400/w,1500/h);
+  canvas.width=Math.max(1,Math.round(w*density));canvas.height=Math.max(1,Math.round(h*density));
+  const scale=Math.min(canvas.width/1600,canvas.height/900);
+  plate.width=Math.max(1,Math.round(1600*scale));plate.height=Math.max(1,Math.round(900*scale));
+  const wide=canvas.width/1600>canvas.height/900;
+  const total=wide?1600:900, edge=wide?280:177;
+  const dimension=wide?canvas.width:canvas.height;
+  const margin=(dimension-(total-2*edge)*scale)/2;
+  projection={wide,source:[0,edge,total-edge,total],dest:[0,margin,dimension-margin,dimension],direct:Math.abs(canvas.width*9-canvas.height*16)<17};
 }
-function nextOpera(){
-  if(seals.size>=7){showMap(current);return;}
-  const id=route.indexOf(current);
-  for(let i=1;i<=route.length;i++){const next=route[(id+i)%route.length];if(!seals.has(next)){enter(next);return;}}
+window.addEventListener('resize',resize);resize();
+function coords(e){
+  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  if(projection.direct)return [x*1600,y*900];
+  const {wide,source,dest}=projection,v=wide?x*canvas.width:y*canvas.height;
+  const i=v<dest[1]?0:v<dest[2]?1:2;
+  const pos=source[i]+(v-dest[i])*(source[i+1]-source[i])/(dest[i+1]-dest[i]);
+  return wide?[pos,y*900]:[x*1600,pos];
 }
-function coords(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*1600/r.width,(e.clientY-r.top)*900/r.height];}
+function present(){
+  const {wide,source,dest}=projection;
+  for(let i=0;i<3;i++){
+    const length=source[i+1]-source[i],start=Math.round(dest[i]),span=Math.round(dest[i+1])-start;
+    if(wide){
+      const ratio=plate.width/1600;
+      output.drawImage(plate,source[i]*ratio,0,length*ratio,plate.height,start,0,span,canvas.height);
+    }else{
+      const ratio=plate.height/900;
+      output.drawImage(plate,0,source[i]*ratio,plate.width,length*ratio,0,start,canvas.width,span);
+    }
+  }
+}
+const controls=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyJ','KeyK','KeyL','Space','Enter','NumpadEnter','ShiftLeft','ShiftRight']);
+function input(code,down){
+  const receiver=mode==='map'?map:mode==='play'?scene:null;
+  if(!receiver)return;
+  if(down){if(keys.has(code))return;keys.add(code);}else keys.delete(code);
+  receiver.key(code,down);
+}
+window.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||mode==='loading')return;
+  const k=e.code;
+  if(k==='Escape'||k==='KeyP'){e.preventDefault();if(!e.repeat)pause(!paused);return;}
+  if(k==='Backspace'){e.preventDefault();if(!e.repeat&&current!=='map')openMap(current);return;}
+  if(k==='KeyM'){
+    if(!e.repeat){muted=!muted;sound.mute(muted);save('dengying.muted.v1',muted);}return;
+  }
+  if(k==='KeyF'){
+    if(!e.repeat){
+      askedFull=true;
+      if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
+      else if(document.webkitFullscreenElement)document.webkitExitFullscreen();else void full();
+    }return;
+  }
+  if(paused){
+    if(!e.repeat&&['Space','Enter','KeyJ'].includes(k)){e.preventDefault();pause(false);}
+    if(!e.repeat&&k==='KeyR'&&mode==='play')enter(current);
+    return;
+  }
+  if(mode==='end'){if(['Space','Enter','KeyJ'].includes(k)){e.preventDefault();if(!e.repeat)openMap(current);}return;}
+  const tab=mode==='map'&&k==='Tab',digit=/^(Digit|Numpad)[1-7]$/.test(k);
+  if(!tab&&!digit&&!controls.has(k))return;
+  e.preventDefault();if(!e.repeat){void sound.unlock();input(k,true);}
+});
+window.addEventListener('keyup',e=>{if(keys.has(e.code))input(e.code,false);});
+window.addEventListener('blur',cancelInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelInput();if(mode==='play')pause(true);}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
-  if(paused||mode==='loading'||mode==='end'||pointer!==null)return;
-  e.preventDefault();canvas.focus({preventScroll:true});openSound();pointer=e.pointerId;
-  try{canvas.setPointerCapture(pointer);}catch{}
-  const [x,y]=coords(e);if(mode==='map')map.press(x,y,e.button);else scene.press(x,y,e.button);
+  if(e.button!==0||pointer!==null||mode==='loading')return;
+  e.preventDefault();focusStage();void sound.unlock();
+  if(paused){pause(false);return;}
+  if(mode==='end'){openMap(current);return;}
+  pointer=e.pointerId;canvas.setPointerCapture(pointer);
+  const [x,y]=coords(e);if(mode==='map')map.press(x,y,0);else scene.press(x,y,0);
 });
 canvas.addEventListener('pointermove',e=>{
   if(paused)return;const [x,y]=coords(e);
-  if(mode==='map'){canvas.style.cursor=map.hover(x,y)?'pointer':'default';}
+  if(mode==='map')canvas.style.cursor=map.hover(x,y)?'pointer':'default';
   else if(mode==='play'&&pointer===e.pointerId)scene.move(x,y);
 });
 canvas.addEventListener('pointerleave',()=>{if(mode==='map')map?.hover(-200,-200);});
-canvas.addEventListener('pointerup',e=>{if(e.pointerId!==pointer)return;pointer=null;if(!paused&&mode==='play')scene.release(...coords(e));});
-canvas.addEventListener('pointercancel',e=>{if(e.pointerId===pointer)releaseInputs();});
-function input(code,down){
-  if(down){if(keys.has(code))return;keys.add(code);}else keys.delete(code);
-  if(mode==='map')map.key(code,down);else if(mode==='play')scene.key(code,down);
-}
-const controls=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Enter','NumpadEnter','KeyW','KeyA','KeyS','KeyD','KeyJ','ShiftLeft','ShiftRight']);
-window.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey)return;
-  if(e.code==='Escape'){e.preventDefault();if(!e.repeat)menu();return;}
-  if(paused || mode==='loading')return;
-  if(e.code==='Backspace'){e.preventDefault();if(current!=='map')showMap(current);return;}
-  if(e.code==='KeyM'){if(!e.repeat)$('mute').click();return;}
-  if(e.code==='KeyF'){if(!e.repeat)$('full').click();return;}
-  if(e.target.closest?.('button,summary'))return;
-  if(mode==='end')return;
-  if(e.code==='Tab'&&mode==='map'&&!e.altKey){e.preventDefault();if(!e.repeat)input('Tab',true);return;}
-  const numberKey=mode==='map' ? /^(Digit|Numpad)[1-7]$/ : /^(Digit|Numpad)[1-4]$/;
-  if(!controls.has(e.code)&&!numberKey.test(e.code))return;
-  e.preventDefault();if(!e.repeat){openSound();input(e.code,true);}
+canvas.addEventListener('pointerup',e=>{
+  if(pointer!==e.pointerId)return;pointer=null;
+  if(!paused&&mode==='play')scene.release(...coords(e));
 });
-window.addEventListener('keyup',e=>{if(keys.has(e.code))input(e.code,false);});
-window.addEventListener('blur',releaseInputs);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseInputs();if(mode==='play'&&!paused)menu();}});
-for(const button of document.querySelectorAll('[data-code]')){
-  button.addEventListener('pointerdown',e=>{e.preventDefault();if(paused||mode!=='play')return;openSound();button.setPointerCapture(e.pointerId);input(button.dataset.code,true);});
-  for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,()=>{if(keys.has(button.dataset.code))input(button.dataset.code,false);});
-}
-for(const key of route){const b=document.createElement('button');b.textContent=names[key];b.onclick=()=>enter(key);$('operaLinks').append(b);}
-$('retry').onclick=()=>requestKey==='map'?showMap():enter(requestKey);
-$('mapButton').onclick=$('back').onclick=$('endMap').onclick=()=>showMap(current);
-$('pause').onclick=menu;$('resume').onclick=resume;$('replay').onclick=()=>enter(current);
-$('assist').onclick=()=>{resume();scene?.assist();say(currentHint||guides[current],6);};
-$('continue').onclick=nextOpera;
-$('mute').onclick=()=>{openSound();muted=!muted;store('dengying.muted.v1',muted);setVolume();};
-if(!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen)$('full').hidden=true;
-$('full').onclick=async()=>{
-  try{
-    if(document.fullscreenElement||document.webkitFullscreenElement){await (document.exitFullscreen?.()||document.webkitExitFullscreen?.());return;}
-    const root=document.documentElement;
-    await (root.requestFullscreen?.()||root.webkitRequestFullscreen?.());
-    if(coarse.matches&&screen.orientation?.lock)await screen.orientation.lock('landscape').catch(()=>{});
-  }catch{say('可在浏览器菜单中开启全屏');}
-};
+canvas.addEventListener('pointercancel',e=>{if(e.pointerId===pointer)cancelInput();});
+
 function frame(now){
   const dt=previous?Math.min(.09,(now-previous)/1000):0;previous=now;
   if(!paused&&!document.hidden){
-    t+=dt;if(mode==='play')scene.update(dt,keys);else if(mode==='map')map.update(dt,keys);
-    if(cueTime>0){cueTime-=dt;if(cueTime<=0)$('cue').classList.remove('visible');}
+    time+=dt;
+    if(mode==='play')scene.update(dt,keys);else if(mode==='map')map.update(dt,keys);
+    else if(mode==='end'&&(endTime-=dt)<=0)void openMap(current);
   }
-  ctx.setTransform(canvas.width/1600,0,0,canvas.height/900,0,0);
-  if(mode==='map')map.draw(ctx,t);
+  const ctx=projection.direct?output:painter;
+  ctx.setTransform(ctx.canvas.width/1600,0,0,ctx.canvas.height/900,0,0);
+  if(mode==='map')map.draw(ctx,time);
   else if((mode==='play'||mode==='end')&&scene)scene.draw(ctx);
-  else{ctx.fillStyle='#695539';ctx.fillRect(0,0,1600,900);const paper=img('map');if(paper)ctx.drawImage(paper,0,0,1600,900);}
+  else{ctx.fillStyle='#55452f';ctx.fillRect(0,0,1600,900);const paper=img('map');if(paper)ctx.drawImage(paper,0,0,1600,900);}
+  if(!projection.direct)present();
   requestAnimationFrame(frame);
 }
-window.dengyingState=()=>({...((mode==='map'?map:scene)?.getState?.()||{}),mode,key:current,ready:mode!=='loading',paused,seals:Array.from(seals),act});
-setupPortrait({enter,state:window.dengyingState,currentHint:()=>currentHint,canvas,stage:$('stage')});
-requestAnimationFrame(frame);showMap();
+window.dengyingState=()=>({...((mode==='map'?map:scene)?.getState()||{}),mode,key:current,ready:mode!=='loading',paused,seals:[...seals],act});
+requestAnimationFrame(frame);void openMap();

@@ -2,50 +2,24 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#35291d">
-  <meta name="description" content="点一处戏台，亲手演一折皮影。">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#33251d">
+  <meta name="description" content="在山水戏图选一折，用键盘亲手演一场皮影戏。">
   <title>灯影录 · 万象戏匣</title>
   <link rel="icon" href="./deng.svg" type="image/svg+xml">
   <link rel="preload" as="image" href="./assets/art/map.webp">
   <link rel="stylesheet" href="./stage.css">
-  <link rel="stylesheet" href="./portrait.css">
 </head>
 <body>
 <main id="stage" data-mode="loading">
-  <div id="surround" aria-hidden="true"></div>
-  <div id="world"><canvas id="screen" width="1600" height="900" aria-label="可操演的皮影戏幕" tabindex="0">请使用支持 Canvas 的浏览器进入戏台。</canvas></div>
-  <header id="mast">
-    <span class="seal" aria-hidden="true">燈<br>影</span>
-    <div><h1 id="name">灯影录</h1><p id="caption">万象戏匣</p></div>
-  </header>
-  <nav class="tools" aria-label="戏台控制">
-    <button id="mapButton" aria-label="回戏图" title="回戏图（Backspace）" hidden></button>
-    <button id="mute" aria-label="静音" title="声音（M）"></button>
-    <button id="full" aria-label="全屏" title="全屏（F）"></button>
-    <button id="pause" aria-label="操作与暂停" title="操作与暂停（Esc）"></button>
-  </nav>
-  <div id="stageDots" aria-hidden="true" hidden><i></i><i></i><i></i></div>
-  <div id="cue" aria-live="polite"></div>
-  <div id="travelStatus" class="sr" aria-live="polite"></div>
-  <div id="pad" aria-label="触屏操纵" hidden>
-    <div><button data-code="ArrowLeft" aria-label="向左走">‹</button><button data-code="ArrowRight" aria-label="向右走">›</button></div>
-    <div><button data-code="ArrowUp" aria-label="提签或跳跃">↑</button><button data-code="Space" aria-label="演或出招">演</button></div>
+  <canvas id="screen" width="1600" height="900" aria-label="皮影戏幕。数字一到七选戏。方向键或 WASD 移动，J 操签，武戏中 K 使招、L 闪身。P 暂停，退格回图。" tabindex="0"></canvas>
+  <div id="loading" role="status" aria-label="正在展开画幕">
+    <div id="loadInk" aria-hidden="true"></div><progress id="loadBar" max="1" value="0"></progress>
+    <button id="retry" hidden>重新展开</button>
   </div>
-  <div id="loading" role="status"><div class="load-paper">
-    <div id="shadow" aria-hidden="true"></div><span id="loadTitle">点灯</span><progress id="loadBar" max="1" value="0"></progress>
-    <button id="retry" hidden>重试</button>
-  </div></div>
-  <section id="menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle" hidden>
-    <div class="menu-paper"><h2 id="menuTitle">歇台</h2><p id="menuHelp"></p>
-    <div class="menu-actions"><button id="resume" class="primary">继续</button><button id="assist">指点一招</button><button id="replay">重演</button><button id="back">回戏图</button></div>
-    <details id="folds"><summary>七折戏目</summary><div id="operaLinks"></div></details>
-    <a class="credits" href="https://github.com/MTMT0111/dengying-shadow-theatre/blob/main/web/assets/audio/%E5%BD%95%E9%9F%B3%E4%B8%8E%E6%8E%88%E6%9D%83.md" target="_blank" rel="noopener">录音与署名</a></div>
-  </section>
-  <section id="curtainCall" role="dialog" aria-labelledby="endTitle" hidden>
-    <div class="end-paper"><div class="seal end-seal">演毕</div><h2 id="endTitle">收戏</h2>
-    <div class="menu-actions"><button id="continue" class="primary">下一折</button><button id="endMap">回戏图</button></div></div>
-  </section>
+  <div id="rest" aria-label="已暂停，按 P 或空格继续" role="status" hidden><span aria-hidden="true"></span></div>
+  <div id="travelStatus" class="sr" role="status"></div>
 </main>
 <script type="module" src="./host.js"></script>
-</body></html>
+</body>
+</html>

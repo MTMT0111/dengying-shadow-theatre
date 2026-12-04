@@ -1,175 +1,329 @@
 import {Stage,floor,horizontal,upKeys,actionKeys,vertical} from './theatre-base.js';
-import {clamp,pt,oval,line,curve,path,ring,stick,fan,light,glint,ink,cream,gold,jade,red} from './theatre-ink.js';
+import {clamp,toward,pt,oval,curve,path,ring,stick,fan,light,glint,cream,gold,jade,red} from './theatre-ink.js';
+import {makeWave,tickFoes} from './battle-foes.js';
+import {hud,crest,foeHealth,warning,projectile,skillInk} from './battle-board.js';
 
-const species=[['sea-crab','sea-shrimp','sea-turtle'],['fire-moth','fire-fox','fire-bull']];
-const patterns=[[[0,0],[1,0,1],[1,0,2]],[[0,1],[1,0,1],[0,1,2]]];
-const gates=['前方潮眼开了。走到浪心，点亮水纹或按空格收圈。','前方火门松了。走到扇边，点芭蕉扇或按空格平火。'];
+const gateX=1850;
+const directions=[
+  ['J 飞圈，K 绫卷，L 闪身。方向键行走，向上跳；也可直接点水怪。','虾将先亮枪，再送出低浪。离地越浪，回圈仍能擦中身后敌影。','鼓龟三更换鼓。看地面水纹跃过鼓潮，混天绫能震开龟甲。'],
+  ['J 连棍，K 芭蕉风，L 闪身。方向键行走，向上跳；也可直接点火怪。','飞蛾吐高焰，赤狐贴地扑。可压低身子，或迎着火头扇回去。','赤焰牛王有三套身法。看角前亮线让冲路，见脚下火圈就换位。']
+];
+const crestText=[
+  ['潮眼浮出。先打平眼，再跳起来套高眼；混天绫也能卷到它。','两边的回潮眼交替开合。趁圈口发亮时命中，混天绫可直接解开。'],
+  ['守火退了。近身打灭矮火印，再跳打悬空火印；芭蕉风也能消火。','两座火印交替露出火芯。迎着亮火芯挥棍，或用芭蕉风一并扇熄。']
+];
 export class Battle extends Stage{
   begin(){
-    this.fire=this.id==='wukong';const family=Number(this.fire);
-    this.playerX=this.act?280:370;this.slowCamera=0;this.walkSpeed=0;this.face=1;this.lift=0;this.vy=0;
-    this.attack=0;this.wait=0;this.flying=null;this.shots=[];this.stun=0;this.ward=.7;this.wounds=0;
-    this.hits??=0;this.victories??=0;this.swing=0;this.combo=0;this.queue=null;this.open=false;this.spark=null;
-    this.foes=patterns[family][this.act].map((kind,i)=>{
-      const home=655+i*405+(kind===2?77:0);
-      return {id:i,key:species[family][kind],kind,x:home,home,y:floor,h:153+(kind===1?42:kind===2?111:0),
-        hp:kind===2?5:kind===1?3:2,face:-1,clock:i*.51,rest:1.1+i*.24,windup:0,rush:0,blink:0,fade:0,tag:-1};
-    });
-    this.phaseTo(0,'fight',this.fire?'点火怪挥棍，点地走位；点画面上方或按 ↑ 起跳。':'点水怪甩出乾坤圈，点地走位；点画面上方或按 ↑ 起跳。');
-    this.refresh();
+    this.fire=this.id==='wukong';this.playerX=this.act?278:347;this.slowCamera=0;this.walkSpeed=this.lift=this.vy=0;
+    this.face=1;this.wave=0;this.foes=makeWave(this,0);this.shots=[];this.seals=[];this.particles=[];
+    this.flying=this.spell=this.queue=null;this.open=false;this.wait=this.attack=this.stun=this.dashing=this.wake=0;
+    this.dodgeCD=this.skillCD=0;this.ward=.85;this.crouch=false;this.combo=0;this.chain=0;
+    this.swing??=0;this.maxHp=100;this.hp=this.act?Math.min(this.maxHp,this.hp+29):this.maxHp;this.hpLag=this.hp;
+    this.energy=this.act?Math.min(100,this.energy+18):52;this.cost=this.fire?37:34;
+    this.stats??={defeated:0,hits:0,power:0,dodges:0,clean:0,blocks:0,rescues:0,reflections:0,seals:0,shells:0,attacks:0,bossForms:[]};
+    this.lastWalk=0;this.heldTarget=null;this.sweepDir=1;this.checkpoint=this.playerX;
+    this.phaseTo(0,'fight',directions[Number(this.fire)][this.act]);this.focusAt();
   }
-  refresh(){
-    const alive=this.foes.filter(e=>e.hp>0).sort((a,b)=>Math.abs(a.x-this.playerX)-Math.abs(b.x-this.playerX));
-    this.focus=alive.length?pt(alive[0].x,alive[0].y-alive[0].h*.5):pt(1870,555);
-    if(!alive.length&&!this.open){
-      this.open=true;this.shots=[];this.phaseTo(1,'gate',gates[Number(this.fire)]);this.sound('light');
-    }
+  alive(){return this.foes.filter(e=>e.hp>0);}
+  subjects(){
+    if(this.phase==='counter')return this.seals.filter(s=>s.hp).slice(0,1);
+    return this.phase==='crests'?this.seals.filter(s=>s.hp):this.alive();
   }
-  jump(){if(!this.lift&&!this.stun){this.vy=this.fire?580:647;this.lift=.1;this.sound(this.fire?'wood':'water');}}
+  focusAt(){
+    const nearest=this.subjects().sort((a,b)=>Math.abs(this.playerX-a.x)-Math.abs(this.playerX-b.x))[0];
+    this.focus=nearest?pt(nearest.x,nearest.h?nearest.y-nearest.h*.53:nearest.y):pt(gateX,546);
+  }
+  startCrests(){
+    this.shots=[];this.queue=null;this.heldTarget=null;this.checkpoint=Math.max(this.checkpoint,825);
+    const positions=this.act===0?[1015,1298]:[1080,1435];
+    this.seals=positions.map((x,i)=>({id:'crest'+i,x,y:i===1?floor-287:floor-137,hp:1,high:i===1,visible:true,clock:i*1.75}));
+    this.phaseTo(1,'crests',crestText[Number(this.fire)][this.act]);this.sound('light');this.focusAt();
+  }
+  spawnNext(){
+    this.wave=1;this.shots=[];this.queue=null;this.heldTarget=null;this.foes=makeWave(this,1);
+    this.checkpoint=this.act===2?950:1070;
+    const boss=this.foes.find(e=>e.boss);
+    if(boss){this.stats.bossForms.push(1);this.energy=Math.min(100,this.energy+20);}
+    this.phaseTo(2,'fight',boss?directions[Number(this.fire)][2]:this.fire?'第二阵已到。看地上火线起跳，芭蕉风可将飞焰推回敌阵。':'水纹分开，第二阵从右岸过来。绕出前钳，再将飞圈掷回潮心。');
+    this.sound('gong');this.focusAt();
+  }
+  bossCounter(e){
+    this.queue=this.heldTarget=null;this.shots=[];this.spell=null;
+    // A real pair of scenery targets, in order. The boss keeps performing the new pattern.
+    // The first lies on the quieter side of the stage, drawing the next crossing through the fight.
+    const farLeft=this.playerX>1050;
+    const side=farLeft?[610,1585]:[1670,695];
+    this.seals=side.map((x,i)=>({id:'counter'+e.form+'-'+i,x,y:floor-(i===e.form%2?282:135),
+      hp:1,high:i===e.form%2,visible:true,clock:i*1.67}));
+    const msg=this.fire?e.form===1?'牛王引来两处地火。循亮起次序扑灭火芯，再趁收招近身。':'牛王踏出连焰。先破远处风眼，再回身挑开另一处。':
+      e.form===1?'双潮鼓合。先循岸边金眼解第一道，再折返破里眼。':'鼓甲再合。空中的眼要跳起套，另一道随后显形。';
+    this.phaseTo(2,'counter',msg);this.sparkAt(e.x,e.y-e.h*.62,gold,.63);this.focusAt();
+  }
+  counterBroken(){
+    this.seals=[];const e=this.boss;if(e){e.armour=0;e.run=e.tele=e.echo=0;e.reel=1.55;e.rest=1.58;}
+    this.sound('gong');this.phaseTo(2,'fight',this.fire?'风眼已灭，牛王失势。贴身接棍或借扇追击。':'双眼相合，鼓龟露出背鼓。此时飞圈和混天绫打得最重。');this.focusAt();
+  }
+  openGate(){
+    this.open=true;this.shots=[];this.queue=null;this.heldTarget=null;this.goal=null;
+    this.phaseTo(3,'gate',this.fire?'火道已清。走近右边的芭蕉扇，点扇或按 J 收阵。':'浪门已开。走近右边的金色潮眼，点潮眼或按 J 收圈。');
+    this.sound('light');this.focusAt();
+  }
+  get boss(){return this.foes.find(e=>e.boss&&e.hp);}
+  cancelAction(){this.queue=null;this.heldTarget=null;this.lastWalk=0;}
   edge(code){
+    if(this.wake)return;
     if(upKeys.includes(code))this.jump();
-    if(actionKeys.includes(code)||code==='KeyJ')this.perform();
+    else if(code==='KeyK')this.skill();
+    else if(code==='KeyL')this.dodge();
+    else if(actionKeys.includes(code)||code==='KeyJ')this.perform();
+  }
+  jump(){
+    if(this.lift||this.stun||this.wake)return;
+    this.vy=this.fire?584:654;this.lift=.1;this.sound('wood');
+  }
+  dodge(){
+    if(this.dodgeCD||this.wake||this.transition)return;
+    this.queue=null;this.goal=null;this.stun=0;this.dashing=.30;this.dashDir=this.lastWalk||this.face;
+    this.dodgeCD=this.fire?1.34:1.17;this.ward=Math.max(this.ward,.39);
+    this.stats.dodges++;this.dodgeReward=false;this.sound('water');
+  }
+  skill(){
+    if(this.wake||this.skillCD||this.transition||this.open)return;
+    if(this.energy<this.cost){this.api.hint?.('命中、及时闪身与迎面格挡都能蓄势。');return;}
+    this.energy-=this.cost;this.skillCD=this.fire?4.5:4.1;this.stats.power++;this.swing++;
+    this.spell={x:this.playerX+(this.fire?88:114)*this.face,y:floor-this.lift-139,dir:this.face,
+      age:0,span:this.fire?.67:1.05,pulses:0,seq:this.swing};
+    this.attack=this.fire?.47:.36;this.basicActive=false;this.wait=Math.max(this.wait,.44);this.ward=Math.max(this.ward,.16);
+    this.sound(this.fire?'water':'light');
   }
   perform(){
-    if(this.stun||this.wait||this.transition)return;
-    if(this.open && Math.abs(this.playerX-1870)<150){
-      this.actEnd(this.fire?'芭蕉翻过火门，山风重新从两峰间穿过。':'乾坤圈收回掌中，潮门让开了。');return;
+    if(this.stun||this.wake||this.wait||this.transition)return;
+    if(this.open&&Math.abs(this.playerX-gateX)<153){
+      this.actEnd(this.fire?'火口熄灭，芭蕉扇合在掌中。':'乾坤圈归掌，水道让开。',1.55);return;
     }
-    if(this.flying)return;
-    this.swing++;this.combo=1-this.combo;this.attack=this.fire?.46:.34;this.wait=this.fire?.52:.70;
+    if(!this.fire&&this.flying)return;
+    this.swing++;this.stats.attacks++;this.combo=this.chain>0?(this.combo+1)%3:0;this.chain=1.27;
+    this.attack=this.fire?.41:.38;this.basicActive=true;this.wait=this.fire?(this.combo===2?.60:.47):.77;this.sweepDir=this.face;
     if(!this.fire){
-      const h=this.hand();this.flying={x:h.x+this.slowCamera,y:h.y,fromX:h.x+this.slowCamera,fromY:h.y,d:this.face,t:0};
+      const hand=this.hand();
+      this.flying={x:hand.x+this.slowCamera,y:hand.y,ox:hand.x+this.slowCamera,oy:hand.y,dir:this.face,t:0,seq:this.swing};
     }
     this.sound(this.fire?'wood':'light');
   }
   down(x,y,button){
+    if(this.wake)return;
     const world=x+this.slowCamera;
-    if(button===2 || y<319){this.heading(world);this.jump();if(button!==2)this.go(world);return;}
-    if(this.open&&Math.abs(world-1870)<170&&y<floor+36){
-      this.queue='gate';this.go(1870);if(Math.abs(this.playerX-1870)<145){this.goal=null;this.queue=null;this.perform();}return;
+    if(button===2){this.heading(world);this.dodge();return;}
+    if(this.open&&Math.abs(world-gateX)<158&&y>367&&y<floor+43){
+      this.queue={gate:true,x:gateX};this.driveQueue();return;
     }
-    const foe=this.foes.filter(e=>e.hp>0&&Math.abs(world-e.x)<Math.max(98,e.h*.37)&&y>e.y-e.h-55&&y<e.y+22)
-      .sort((a,b)=>Math.abs(a.x-world)-Math.abs(b.x-world))[0];
-    if(foe){this.queue=foe;this.driveQueue();return;}
-    if(Math.abs(world-this.playerX)<85 && y<floor-25){this.perform();return;}
-    this.queue=null;this.go(world);
+    const hit=this.subjects().filter(e=>Math.abs(world-e.x)<(e.h?Math.max(64,e.h*.41):67)&&
+      y>e.y-(e.h?e.h+33:61)&&y<e.y+(e.h?24:60)).sort((a,b)=>Math.abs(a.x-world)-Math.abs(b.x-world))[0];
+    if(hit){this.queue=hit;this.heldTarget=hit;this.driveQueue();return;}
+    this.queue=null;this.heldTarget=null;
+    if(y<353){this.heading(world);this.jump();this.go(world);return;}
+    if(Math.abs(world-this.playerX)<73&&y<floor-22){this.perform();return;}
+    this.go(world);
   }
   moved(x,y,dx,dy){
-    if(dy<-27 && this.drag.fromY-y>78&&!this.drag.jumped){this.drag.jumped=true;this.jump();}
-    if(!this.queue && y>floor-55)this.go(x+this.slowCamera);
+    if(dy<-14&&this.drag.fromY-y>78&&!this.drag.jumped){this.drag.jumped=true;this.jump();}
+    if(!this.queue&&!this.heldTarget&&y>floor-42)this.go(x+this.slowCamera);
   }
+  up(){this.heldTarget=null;}
   driveQueue(){
-    if(!this.queue)return;
-    if(this.queue==='gate'){
-      if(Math.abs(this.playerX-1870)<125){this.goal=null;this.queue=null;this.perform();}return;
+    const e=this.queue||this.heldTarget;if(!e)return;
+    if(e.gate){
+      if(Math.abs(this.playerX-gateX)>128)this.go(gateX);
+      else {this.goal=null;this.queue=null;this.perform();}
+      return;
     }
-    const e=this.queue;if(e.hp<=0){this.queue=null;this.goal=null;return;}
-    const gap=e.x-this.playerX,d=gap<0?-1:1,range=this.fire?164:355;
-    if(Math.abs(gap)<=range){
-      this.goal=null;this.heading(e.x);
-      if(!this.wait&&!this.stun&&!this.flying){this.perform();this.queue=null;}
-    }else this.go(e.x-d*(range-33));
+    if(!e.hp){this.queue=null;this.heldTarget=null;this.goal=null;return;}
+    const dx=e.x-this.playerX,dir=dx<0?-1:1,range=this.fire?151:306;
+    if(Math.abs(dx)>range){this.go(e.x-dir*(range-23));return;}
+    this.goal=null;this.heading(e.x);
+    if(e.high&&!this.lift&&!this.wait){this.jump();return;}
+    if(e.high&&this.lift<62)return;
+    if(!this.wait&&!this.stun&&!this.wake&&(this.fire||!this.flying)){
+      this.perform();this.queue=null;
+    }
   }
   hand(){
-    const t=this.attack>0?Math.sin(Math.PI*(1-this.attack/(this.fire?.46:.34))):0;
-    const d=Math.min(1,Math.abs(this.walkSpeed)/235),h=this.crouch?264:335;
-    return pt(this.screen(this.playerX)+this.face*(84+57*t+18*d),floor-this.lift-h*.51-11*t);
+    const phase=this.attack>0?Math.min(1,1-this.attack/(this.fire?.49:.41)):0;
+    const ext=this.attack?Math.sin(Math.max(0,phase)*Math.PI):0;
+    const walk=Math.min(1,Math.abs(this.walkSpeed)/250),height=this.crouch?267:334;
+    return pt(this.screen(this.playerX)+this.face*(84+51*ext+18*walk),floor-this.lift-height*.52-14*ext);
   }
-  hurt(e){
-    if(e.hp<=0||e.tag===this.swing)return;e.tag=this.swing;e.hp--;e.blink=.38;e.windup=e.rush=0;e.rest=.78;
-    e.x=clamp(e.x+this.face*(e.kind===2?20:36),260,1820);this.spark={x:e.x,y:e.y-e.h*.53,t:.4};
-    if(!e.hp){e.fade=.72;this.victories++;}this.sound(e.hp?'wood':'gong');
+  sparkAt(x,y,tone,life=.31){this.particles.push({x,y,tone,t:life,life});}
+  damage(e,amount,tag,type){
+    if(!e.hp||e.tags.has(tag))return;e.tags.add(tag);
+    if(e.boss&&this.phase==='counter'){this.sparkAt(e.x,e.y-e.h*.53,gold,.23);return;}
+    let actual=amount;
+    if(e.armour){
+      const breaks=type==='skill'?e.armour:type==='heavy'?2:1;
+      e.armour=Math.max(0,e.armour-breaks);actual=Math.max(2,Math.round(actual*(e.armour?.38:.77)));
+      if(!e.armour){this.stats.shells++;e.reel=.60;this.sound('coin');}
+    }else if(e.reel>0&&e.boss)actual=Math.round(actual*1.22);
+    e.hp=Math.max(0,e.hp-actual);e.blink=.32;
+    if(type!=='skill')this.energy=Math.min(100,this.energy+(type==='heavy'?8:5));
+    this.sparkAt(e.x,e.y-e.h*.51,type==='skill'?jade:cream);
+    if(!e.boss){
+      const shove=e.kind===2?5:type==='skill'?30:10;
+      e.x=clamp(e.x+this.face*shove,210,1855);
+      if(type==='skill'&&e.wind&&e.tele/e.wind>.33){e.tele=e.run=0;e.rest=.80;e.reel=.4;}
+    }else if(e.hp>0){
+      const next=e.hp<=e.max/3?2:e.hp<=e.max*2/3?1:0;
+      if(next>e.form){
+        e.form=next;e.armour=this.fire?1:2;e.tele=e.run=e.echo=0;e.rest=.30;e.reel=.30;
+        this.stats.bossForms.push(next+1);this.energy=Math.min(100,this.energy+8);
+        this.sparkAt(e.x,e.y-e.h*.64,gold,.67);this.sound('gong');this.bossCounter(e);
+      }
+    }
+    if(!e.hp){e.tele=e.run=e.echo=0;e.fade=.55;this.stats.defeated++;this.energy=Math.min(100,this.energy+6);this.sound(e.boss?'gong':'light');}
+    else this.sound(type==='skill'?'light':'wood');
   }
-  stagger(d){
-    if(this.ward>0)return;
-    this.hits++;this.wounds++;this.ward=1.22;this.stun=.22;
-    this.playerX=clamp(this.playerX+61*d,165,1980);this.sound('wood');
-    if(this.wounds>=3){this.wounds=0;this.ward=2;this.playerX=clamp(this.playerX+68*d,165,1980);this.sound('light');}
-    this.hint(this.fire?'看火纹先亮，再起跳越过低焰；按 ↓ 可躲高火。':'蟹钳先亮再扑。起跳越过浪头，落地可再出圈。');
+  hitCrest(s,type,y,tolerance){
+    if(!s.hp||Math.abs(y-s.y)>tolerance||(!s.visible&&type!=='skill'))return;
+    if(this.phase==='counter'&&s!==this.seals.find(next=>next.hp))return;
+    s.hp=0;this.stats.seals++;this.energy=Math.min(100,this.energy+12);this.sparkAt(s.x,s.y,gold,.62);this.sound('coin');
+  }
+  hitPlayer(dir,amount){
+    if(this.wake||this.transition)return;
+    if(this.ward>0){
+      if(this.dashing>0&&!this.dodgeReward){
+        this.dodgeReward=true;this.stats.clean++;this.energy=Math.min(100,this.energy+15);
+        this.sparkAt(this.playerX,floor-this.lift-85,cream);this.sound('coin');
+      }return;
+    }
+    const brace=this.crouch&&this.face===-dir;
+    const loss=brace?Math.max(2,Math.round(amount*.32)):amount;
+    this.hp=Math.max(0,this.hp-loss);this.stats.hits++;this.ward=brace?.65:1.16;this.stun=brace?.05:.23;
+    if(brace){this.stats.blocks++;this.energy=Math.min(100,this.energy+6);}
+    this.playerX=clamp(this.playerX+dir*(brace?13:42),165,1980);
+    this.sparkAt(this.playerX,floor-this.lift-100,brace?gold:red,.46);this.sound('wood');
+    if(!this.hp){
+      this.stats.rescues++;this.wake=1.12;this.queue=this.heldTarget=this.goal=this.flying=this.spell=null;
+      this.walkSpeed=this.vy=this.lift=0;this.hint('灯影暂歇。退回这一阵的落脚处，已破的阵与敌势都会保留。');
+    }
+  }
+  tickAttack(dt){
+    if(this.flying){
+      const r=this.flying;r.t=Math.min(1,r.t+dt/.78);
+      const span=Math.sin(Math.PI*r.t),back=clamp((r.t-.49)/.51,0,1),h=this.hand();
+      r.x=r.ox+r.dir*379*span+(h.x+this.slowCamera-r.ox)*back;r.y=r.oy-35*span+(h.y-r.oy)*back;
+      const returning=r.t>=.56,tag='r'+r.seq+(returning?'b':'a');
+      for(const e of this.foes){
+        if(Math.abs(e.x-r.x)<39+e.h*.17&&r.y>e.y-e.h-18&&r.y<e.y+12)
+          this.damage(e,returning?3:6,tag,'basic');
+      }
+      for(const s of this.seals)if(Math.abs(s.x-r.x)<49)this.hitCrest(s,'basic',r.y,63);
+      if(r.t>=1)this.flying=null;
+    }
+    if(this.fire&&this.basicActive&&this.attack>.07&&this.attack<.34){
+      const heavy=this.combo===2,y=floor-this.lift-(this.crouch?107:151);
+      for(const e of this.foes){
+        const gap=(e.x-this.playerX)*this.sweepDir;
+        if(gap>-24&&gap<(heavy?253:215)&&Math.abs(y-(e.y-e.h*.51))<132)
+          this.damage(e,heavy?10:6,'j'+this.swing,heavy?'heavy':'basic');
+      }
+      for(const s of this.seals){
+        const gap=(s.x-this.playerX)*this.sweepDir;
+        if(gap>-15&&gap<221)this.hitCrest(s,heavy?'heavy':'basic',y,77);
+      }
+    }
+    const p=this.spell;if(!p)return;
+    p.age+=dt;const phase=p.age/p.span;
+    if(!p.pulses||(!this.fire&&p.pulses===1&&phase>.57)){
+      p.pulses++;const reach=this.fire?440:289;
+      for(const e of this.foes){
+        const gap=(e.x-p.x)*p.dir;
+        if(gap>(this.fire?-110:-250)&&gap<reach)
+          this.damage(e,this.fire?17:p.pulses===1?11:7,'k'+p.seq+'-'+p.pulses,'skill');
+      }
+      for(const s of this.seals)if(Math.abs(s.x-p.x)<reach)this.hitCrest(s,'skill',s.y,8);
+    }
+    for(const shot of this.shots){
+      if(shot.reflected||Math.abs(shot.x-p.x)>(this.fire?396:247))continue;
+      if(this.fire&&shot.type!=='fall'){shot.reflected=true;shot.owner=p.seq;shot.vx=p.dir*(Math.abs(shot.vx)+125);this.stats.reflections++;}
+      else {shot.life=0;this.sparkAt(shot.x,shot.y,jade,.26);}
+    }
+    if(phase>=1)this.spell=null;
   }
   tick(dt,held){
-    this.wait=Math.max(0,this.wait-dt);this.attack=Math.max(0,this.attack-dt);
-    this.ward=Math.max(0,this.ward-dt);this.stun=Math.max(0,this.stun-dt);if(this.spark)this.spark.t-=dt;
-    if(horizontal(held))this.queue=null;this.driveQueue();this.crouch=vertical(held)>0&&!this.lift;
-    this.walk(dt,this.stun?new Set():held,(this.fire?313:335)*(this.crouch?.54:1));
-    if(this.lift>0){this.lift+=this.vy*dt;this.vy-=1390*dt;if(this.lift<=0){this.lift=0;this.vy=0;}}
-    for(const e of this.foes){
-      e.clock+=dt;e.blink=Math.max(0,e.blink-dt);
-      if(!e.hp){e.fade=Math.max(0,e.fade-dt);continue;}
-      const airborne=this.fire&&!e.kind;
-      e.y=floor-(airborne?64+28*Math.sin(2.1*e.clock):3*Math.abs(Math.sin(e.clock*3)));
-      if(e.windup>0){
-        e.windup-=dt;
-        if(e.windup<=0){
-          e.rush=e.kind===2?.65:.40;
-          if(airborne||e.kind===2||(!this.fire&&e.kind===1)){
-            this.shots.push({x:e.x+e.face*40,y:floor-(airborne?165:35),vx:e.face*(this.fire?318:277),life:3.1});
-          }
-          this.sound(this.fire?'wood':'water');
-        }continue;
-      }
-      if(e.rush>0){
-        e.x=clamp(e.x+e.face*(e.kind===2?432:airborne?174:331)*dt,205,1910);
-        if(Math.abs(this.playerX-e.x)<(e.kind===2?76:51)&&this.lift<(airborne?160:72)&&!(airborne&&this.crouch))this.stagger(e.face);
-        e.rush-=dt;if(e.rush<=0)e.rest=1.17;continue;
-      }
-      e.rest=Math.max(0,e.rest-dt);const gap=this.playerX-e.x;
-      if(Math.abs(gap)<(airborne?456:370)){
-        e.face=gap<0?-1:1;
-        if(!e.rest && Math.abs(gap)<(airborne?356:e.kind===2?247:e.kind===1?201:151))e.windup=e.kind===2?.84:.65;
-        else if(Math.abs(gap)>58&&!e.blink)e.x+=e.face*(this.fire?76:54)*dt;
-      }else{
-        const mark=e.home+64*Math.sin(e.clock*.59);e.face=mark<e.x?-1:1;e.x+=clamp(mark-e.x,-63*dt,63*dt);
-      }
+    this.hpLag=toward(this.hpLag,this.hp,dt*22);this.particles=this.particles.filter(q=>(q.t-=dt)>0);
+    this.skillCD=Math.max(0,this.skillCD-dt);this.dodgeCD=Math.max(0,this.dodgeCD-dt);
+    this.wait=Math.max(0,this.wait-dt);this.attack=Math.max(0,this.attack-dt);this.chain=Math.max(0,this.chain-dt);
+    this.ward=Math.max(0,this.ward-dt);this.stun=Math.max(0,this.stun-dt);this.energy=Math.min(100,this.energy+dt*1.2);
+    if(this.wake){
+      this.wake=Math.max(0,this.wake-dt);
+      if(!this.wake){this.hp=this.hpLag=70;this.energy=Math.max(this.energy,this.cost);this.ward=2.1;this.playerX=this.checkpoint;this.shots=[];this.sound('light');}
+      return;
     }
-    this.shots=this.shots.filter(b=>{
-      b.life-=dt;b.x+=b.vx*dt;
-      if(Math.abs(b.x-this.playerX)<37&&b.y>floor-this.lift-(this.crouch?105:258)&&b.y<floor-this.lift-9){this.stagger(Math.sign(b.vx));return false;}
-      return b.life>0;
-    });
-    if(this.flying){
-      const a=this.flying;a.t=Math.min(1,a.t+dt/.69);const arc=Math.sin(a.t*Math.PI),back=clamp((a.t-.48)/.52,0,1),hand=this.hand();
-      a.x=a.fromX+a.d*372*arc+(hand.x+this.slowCamera-a.fromX)*back;a.y=a.fromY-34*arc+(hand.y-a.fromY)*back;
-      for(const e of this.foes)if(Math.abs(e.x-a.x)<49+e.h*.16&&a.y>e.y-e.h-23&&a.y<e.y+17)this.hurt(e);
-      if(a.t>=1)this.flying=null;
-    }
-    if(this.fire&&this.attack>.075&&this.attack<.385){
-      for(const e of this.foes){const dist=(e.x-this.playerX)*this.face;
-        if(dist>-22&&dist<235&&Math.abs((floor-this.lift-133)-(e.y-e.h*.5))<150)this.hurt(e);}
-    }
-    this.refresh();
+    const x=horizontal(held);this.lastWalk=x;
+    if(x){this.queue=null;this.heldTarget=null;}
+    this.driveQueue();this.crouch=vertical(held)>0&&!this.lift&&!this.dashing;
+    if(this.dashing){
+      this.playerX=clamp(this.playerX+this.dashDir*533*dt,165,1980);
+      this.walkSpeed=this.dashDir*336;this.stride+=dt*12;this.dashing=Math.max(0,this.dashing-dt);
+      this.slowCamera=toward(this.slowCamera,clamp(this.playerX-711,0,450),585*dt);
+    }else this.walk(dt,this.stun?new Set():held,(this.fire?315:339)*(this.crouch?.45:1));
+    if(this.lift){this.lift+=this.vy*dt;this.vy-=1380*dt;if(this.lift<=0)this.vy=this.lift=0;}
+    if((held.has('KeyJ')||held.has('Space'))&&!this.open)this.perform();
+    tickFoes(this,dt);
+    for(const s of this.seals){s.clock+=dt;s.visible=this.phase==='counter'||this.act===0||Math.sin(s.clock*2.3)>-.46;}
+    this.tickAttack(dt);
+    if(this.phase==='fight'&&!this.alive().length){
+      if(!this.wave){if(this.act===2)this.spawnNext();else this.startCrests();}
+      else this.openGate();
+    }else if(this.phase==='crests'&&!this.seals.some(s=>s.hp))this.spawnNext();
+    else if(this.phase==='counter'&&!this.seals.some(s=>s.hp))this.counterBroken();
+    this.focusAt();
   }
-  detail(){return {foes:this.foes.map(e=>({key:e.key,screenX:this.screen(e.x),centerY:e.y-e.h*.52,hp:e.hp})),
-    lift:this.lift,defeated:this.victories,hits:this.hits,open:this.open};}
+  detail(){
+    return {foes:this.foes.map(e=>({id:e.id,key:e.key,name:e.name,screenX:this.screen(e.x),
+      centerY:e.y-e.h*.5,hp:e.hp,maxHp:e.max,armour:e.armour,boss:e.boss,form:e.form+1,
+      tell:e.tele>0?e.move:null,charging:e.run>0})),crests:this.seals.map(s=>({id:s.id,x:this.screen(s.x),y:s.y,high:s.high,alive:!!s.hp,open:s.visible})),
+      hp:this.hp,maxHp:this.maxHp,energy:this.energy,skillCost:this.cost,skillCooldown:this.skillCD,dodgeCooldown:this.dodgeCD,
+      lift:this.lift,facing:this.face,defeated:this.stats.defeated,hits:this.stats.hits,open:this.open,wave:this.wave,
+      bossPhase:this.boss?this.boss.form+1:0,recovering:this.wake>0,combat:{...this.stats,bossForms:[...this.stats.bossForms]}};
+  }
   paint(c){
-    const gate=this.screen(1870);
-    if(gate<1660){
-      for(let n=0;n<3;n++){
-        const x=gate-44+n*43,amp=this.open?14:70+9*Math.sin(this.time*3+n);
-        if(this.fire)path(c,[[x-14,floor],[x-14,floor-amp*.51],[x+8,floor-amp],[x+17,floor-14],[x+16,floor]],'#c75f39a8',gold,2);
-        else curve(c,[x-14,floor],[x-43,floor-amp*.82],[x+25,floor-amp],[x+24,floor-amp*.51],jade,6);
+    const gate=this.screen(gateX);
+    if(gate<1650){
+      for(let i=0;i<3;i++){
+        const xx=gate-47+i*45,amp=this.open?15:72+9*Math.sin(this.time*3+i);
+        if(this.fire)path(c,[[xx-15,floor],[xx-13,floor-amp*.47],[xx+8,floor-amp],[xx+17,floor-14],[xx+13,floor]],'#c75f3998',gold,2);
+        else curve(c,[xx-15,floor],[xx-43,floor-amp*.81],[xx+27,floor-amp],[xx+24,floor-amp*.5],jade,6);
       }
-      if(this.open){this.partner(c,1915);if(this.fire)fan(c,gate,564,1,.80);else light(c,gate,555,33,this.time,cream);}
+      if(this.open){this.partner(c,1915);if(this.fire)fan(c,gate,552,1,.83);else light(c,gate,546,35,this.time,cream);}
+    }
+    if(this.phase==='crests'||this.phase==='counter'){
+      for(const s of this.seals)if(s.hp){
+        c.save();if(!s.visible||this.phase==='counter'&&s!==this.seals.find(next=>next.hp))c.globalAlpha=.32;
+        crest(c,this.screen(s.x),s.y,s,this.time,this.fire);c.restore();
+      }
     }
     for(const e of this.foes){
-      if(!e.hp&&!e.fade)continue;const opacity=e.hp?1:e.fade/.72;
-      const x=this.screen(e.x)+(e.blink?Math.sin(e.blink*53)*5:0),y=e.y-(1-opacity)*34;
-      if(x<-160||x>1790)continue;
-      oval(c,x,floor+2,e.h*.22,4,'#47341b27');
-      this.sprite(c,e.key,x,y,e.h,e.face>0,(e.windup?-e.face*.11:e.rush?e.face*.16:.033*Math.sin(e.clock*2.8)),opacity);
-      if(e.windup)light(c,x+e.face*26,y-e.h*.62,18+Math.sin(e.clock*21)*5,this.time,gold);
-      if(e.blink)glint(c,x+e.face*17,y-e.h*.52,9+e.blink*9,cream);
+      if(!e.hp&&!e.fade)continue;
+      const opacity=e.hp?1:e.fade/.55,x=this.screen(e.x)+(e.blink?Math.sin(e.blink*49)*4:0),y=e.y-(1-opacity)*32;
+      if(x<-170||x>1790)continue;
+      oval(c,x,floor+2,e.h*.23,4,'#47341b28');
+      this.sprite(c,e.key,x,y,e.h,e.face>0,e.tele?-e.face*.1:e.run?e.face*.14:.024*Math.sin(e.clock*2.6),opacity);
+      if(e.hp){foeHealth(c,x,y-e.h-5,e,Math.abs(e.x-this.playerX)<430);warning(c,this,e,x);}
     }
-    for(const b of this.shots){const x=this.screen(b.x),d=Math.sign(b.vx);
-      curve(c,[x-d*39,b.y+8],[x-d*21,b.y-15],[x-d*10,b.y+6],[x,b.y],this.fire?red:jade,6);oval(c,x,b.y,7,6,cream);}
-    const held=this.player(c,{front:this.hand(),height:this.crouch?266:335});
+    for(const p of this.shots)projectile(c,this,p);
+    if(this.dashing)for(let j=1;j<=3;j++)curve(c,[this.screen(this.playerX)-this.dashDir*23,floor-this.lift-70-j*19],
+      [this.screen(this.playerX)-this.dashDir*48,floor-this.lift-73-j*19],[this.screen(this.playerX)-this.dashDir*83,floor-this.lift-60-j*19],
+      [this.screen(this.playerX)-this.dashDir*(82+j*12),floor-this.lift-59-j*19],j===1?cream:gold,2);
+    const hand=this.player(c,{front:this.hand(),height:this.crouch?267:334,alpha:this.wake?.44:1,lean:this.dashing?12*this.dashDir:this.walkSpeed*.013});
     if(this.fire){
-      if(this.transition&&this.open)fan(c,held.x,held.y,this.face,1);
-      else stick(c,held,this.face,this.attack?(this.combo?.83-1.65*(1-this.attack/.46):-.8+1.62*(1-this.attack/.46)):-.92);
-    }else if(this.flying)ring(c,this.screen(this.flying.x),this.flying.y,this.time*2.5);
-    else ring(c,held.x+this.face*21,held.y-8,this.time*.25);
-    if(this.open)this.guide(c);
-    if(this.spark?.t>0){const a=this.spark;for(let i=0;i<4;i++)glint(c,this.screen(a.x)+Math.cos(i*1.57)*37*(1-a.t),a.y+Math.sin(i*1.57)*27*(1-a.t),4,cream);}
-    if(this.ward>.05&&this.hits>0)light(c,this.screen(this.playerX),floor-this.lift-144,40,this.time*3,cream);
+      if(this.spell||this.open&&this.transition)fan(c,hand.x,hand.y,this.face,.90);
+      else stick(c,hand,this.face,this.attack?(this.combo%2?.82-1.59*(1-this.attack/.41):-.8+1.61*(1-this.attack/.41)):-.92);
+    }else if(this.flying)ring(c,this.screen(this.flying.x),this.flying.y,this.time*2.3);
+    else ring(c,hand.x+this.face*19,hand.y-6,this.time*.24);
+    skillInk(c,this,hand);
+    if((this.open||this.phase==='counter')&&(this.screen(this.focus.x)<90||this.screen(this.focus.x)>1510))this.guide(c);
+    for(const q of this.particles){const t=1-q.t/q.life;for(let i=0;i<4;i++)glint(c,this.screen(q.x)+Math.cos(i*Math.PI/2)*36*t,q.y+Math.sin(i*Math.PI/2)*28*t,2+4*(1-t),q.tone);}
+    if(this.ward>.04&&this.stats.hits&&Math.sin(this.time*20)>-.35)light(c,this.screen(this.playerX),floor-this.lift-135,43,this.time*3,cream);
+    hud(c,this);
   }
 }

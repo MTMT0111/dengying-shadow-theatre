@@ -2,7 +2,7 @@ import {clamp,toward,pt,oval,light,directions,cream} from './theatre-ink.js';
 export const floor=710, minX=165, maxX=1980;
 export const leftKeys=['ArrowLeft','KeyA'], rightKeys=['ArrowRight','KeyD'];
 export const upKeys=['ArrowUp','KeyW'], downKeys=['ArrowDown','KeyS'];
-export const actionKeys=['Space','Enter','NumpadEnter'];
+export const actionKeys=['Space','KeyJ','Enter','NumpadEnter'];
 export const horizontal=(k)=>Number(rightKeys.some(x=>k.has(x)))-Number(leftKeys.some(x=>k.has(x)));
 export const vertical=(k)=>Number(downKeys.some(x=>k.has(x)))-Number(upKeys.some(x=>k.has(x)));
 export class Stage {
