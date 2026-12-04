@@ -1,6 +1,6 @@
 # 灯影录 · 万象戏匣
 
-[Vercel 在线试玩](https://dengying-shadow-theatre.vercel.app/)　[GitHub Pages 桌面试玩](https://mtmt0111.github.io/dengying-shadow-theatre/)　[早期 Windows 离线版 v0.2 与录像](https://github.com/MTMT0111/dengying-shadow-theatre/releases/tag/v0.2.0-playtest)
+[进入桌面试玩](https://mtmt0111.github.io/dengying-shadow-theatre/)　[Vercel 协作预览](https://dengying-shadow-theatre.vercel.app/)　[早期 Windows 离线版 v0.2 与录像](https://github.com/MTMT0111/dengying-shadow-theatre/releases/tag/v0.2.0-playtest)
 
 在电脑浏览器打开山水戏图，点戏台或按数字选戏。进戏时画幕展开为全屏，第一下点击或按键点响戏乐。每折约一分钟，收场后自动回图，戏印保存在当前浏览器中。
 

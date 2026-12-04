@@ -172,6 +172,13 @@ async function run() {
     while (Date.now() - start < 220000) {
       s = await page.evaluate(() => dengyingState());
       if (s.mode !== 'play') break;
+      if (s.paused) {
+        await input(new Set());
+        await page.bringToFront();
+        await page.waitForFunction(()=>document.visibilityState==='visible');
+        await page.keyboard.press('KeyP');
+        continue;
+      }
       const t = (Date.now()-start)/1000;
       states.add(s.act);
       if(s.act===2&&s.phase==='gate'&&s.transition)closing=true;
