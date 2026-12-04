@@ -1,4 +1,4 @@
-import {Stage,horizontal,vertical,actionKeys} from './theatre-base.js';
+import {Stage,floor,horizontal,vertical,actionKeys} from './theatre-base.js';
 import {clamp,toward,pt,path,oval,line,curve,lantern,directions,light,glint,ink,cream,gold,jade,red} from './theatre-ink.js';
 const bridgeDeck=x=>708+91*((x-865)/610)**4;
 function stageBridge(c,t){
@@ -390,7 +390,13 @@ export class Ferry extends Stage {
     }
   }
   detail(){
-    return {charge:this.charge,heat:this.heat(),checkpoint:this.checkpoint||0,waterY:this.waterY,
+    const target=this.target();
+    const actorY=this.act===1?this.waterY+21:this.act===2?bridgeDeck(this.playerX):floor;
+    const cutscene=!!this.transition||this.done;
+    return {cameraFull:cutscene,touchControls:cutscene?undefined:'ferry',
+      cameraActor:pt(this.screen(this.playerX),actorY-150),cameraFocus:pt(this.screen(target.x),target.y),
+      cameraCompanion:this.act===1?pt(this.screen(this.playerX+133),actorY-119):null,
+      charge:this.charge,heat:this.heat(),checkpoint:this.checkpoint||0,waterY:this.waterY,
       ring:this.lampRing(),lit:this.lit||0,holding:!!this.holding,tide:this.act===1?this.progress:0,
       hookTip:this.tip?pt(this.screen(this.tip.x),this.tip.y):null,rescued:!!this.rescued,bumps:this.bumps||0};
   }

@@ -2,9 +2,9 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#33251d">
-  <meta name="description" content="在山水戏图选一折，用键盘亲手演一场皮影戏。">
+  <meta name="description" content="在山水戏图选一折，用触屏或键盘亲手演一场皮影戏。">
   <title>灯影录 · 万象戏匣</title>
   <link rel="icon" href="./deng.svg" type="image/svg+xml">
   <link rel="preload" as="image" href="./assets/art/map.webp">
@@ -19,8 +19,23 @@
     <button id="retry" hidden>重新展开</button>
   </div>
   <div class="stage-actions" id="stageActions" hidden>
+    <button id="mute" type="button" aria-pressed="false" aria-keyshortcuts="M" title="静音 · M">静音</button>
     <button id="soundSettings" type="button" aria-haspopup="dialog" aria-controls="audioDialog" aria-keyshortcuts="O" title="声音设置 · O">声音设置</button>
     <button id="menuToggle" type="button" aria-label="暂停菜单" aria-haspopup="dialog" aria-expanded="false" title="暂停 · Esc / P">歇场</button>
+  </div>
+  <p id="touchObjective" class="touch-objective" hidden></p>
+  <div id="touchControls" class="touch-controls" role="group" aria-label="触屏操纵" hidden>
+    <div>
+      <button type="button" data-code="ArrowLeft" aria-label="向左">‹</button>
+      <button type="button" data-code="ArrowRight" aria-label="向右">›</button>
+    </div>
+    <div>
+      <button type="button" data-code="ArrowUp" data-for="battle ferry" aria-label="向上或跳跃">↑</button>
+      <button type="button" data-code="ArrowDown" data-for="battle ferry" aria-label="向下或格挡">↓</button>
+      <button type="button" data-code="KeyJ">演</button>
+      <button type="button" data-code="KeyK" data-for="battle" aria-label="使出招式">招</button>
+      <button type="button" data-code="KeyL" data-for="battle" aria-label="闪身">闪</button>
+    </div>
   </div>
   <div id="rest" hidden>
     <section class="pause-paper" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">

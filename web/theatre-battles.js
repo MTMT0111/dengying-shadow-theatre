@@ -335,7 +335,8 @@ export class Battle extends Stage{
     this.focusAt();
   }
   detail(){
-    return {foes:this.foes.map(e=>({id:e.id,key:e.key,name:e.name,screenX:this.screen(e.x),
+    return {cameraFull:true,touchControls:!this.transition&&!this.done&&this.outcome==='active'?'battle':undefined,
+      foes:this.foes.map(e=>({id:e.id,key:e.key,name:e.name,screenX:this.screen(e.x),
       centerY:e.y-e.h*.5,hp:e.hp,maxHp:e.max,armour:e.armour,boss:e.boss,form:e.form+1,
       guard:e.guard,tell:e.tele>0?e.move:null,windup:e.tele>0?1-e.tele/e.wind:0,charging:e.run>0})),crests:this.seals.map(s=>({id:s.id,x:this.screen(s.x),y:s.y,high:s.high,alive:!!s.hp,open:s.visible})),
       hp:this.hp,maxHp:this.maxHp,energy:this.energy,skillCost:this.cost,skillCooldown:this.skillCD,dodgeCooldown:this.dodgeCD,

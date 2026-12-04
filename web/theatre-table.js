@@ -144,6 +144,7 @@ export class Chamber extends Stage{
     this.expire();this.phase='result';this.passed=this.accuracy()>=.65;this.menuChoice=this.passed?1:0;
   }
   get near(){return Math.abs(this.playerX-(this.phase==='approach'?seatX:meeting.x))<90;}
+  get task(){return this.phase==='approach'?'走到花墙前的筝案':'到窗前听莺莺回话';}
   interact(){
     if(!this.near)return;
     this.goal=null;this.walkSpeed=0;this.face=1;
@@ -334,7 +335,7 @@ export class Chamber extends Stage{
     }
     if(this.phase==='approach'||this.phase==='courtyard'){
       const first=this.phase==='approach',prop=first?openings:meeting;
-      drawTask(c,'xixiang',first?'走到花墙前的筝案':'到窗前听莺莺回话');
+      drawTask(c,'xixiang',this.task);
       if(this.near){
         const {x,y,w,h}=first?approachHint:meetingHint;
         paper(c,x,y,w,h);text(c,first?'点击抚筝 · J':'点击问曲 · J',x+w/2,y+h/2,22,burgundy,'center');
@@ -367,7 +368,11 @@ export class Chamber extends Stage{
   }
   getState(){
     const next=notes[this.cursor],target=this.phase==='approach'?openings:meeting;
+    const walking=!this.done&&(this.phase==='approach'||this.phase==='courtyard');
     return {key:this.id,phase:this.phase,act:this.act,done:this.done,step:this.cursor,playerX:this.playerX,camera:0,
+      cameraFull:!walking,touchControls:walking?'story':undefined,
+      task:walking?this.task:undefined,
+      cameraActor:{x:this.playerX,y:floorY-148},cameraFocus:{...target},
       scoreTime:this.at,duration,audioClock:this.take?'AudioContext':null,total:notes.length,nextNote:next?{lane:next.lane,time:next.time}:null,
       lanes:hitXs.map((x,j)=>({x,y:row(j)})),board:{...board},boardVisible:this.phase==='play'||this.phase==='listen',
       buttons:choices,nearTarget:this.near,nearHint:this.phase==='approach'?{...approachHint}:{...meetingHint},focusX:target.x,focusY:target.y,

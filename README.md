@@ -1,8 +1,8 @@
 # 灯影录 · 万象戏匣
 
-[进入桌面试玩](https://mtmt0111.github.io/dengying-shadow-theatre/)　[Vercel 协作预览](https://dengying-shadow-theatre.vercel.app/)　[早期 Windows 离线版 v0.2 与录像](https://github.com/MTMT0111/dengying-shadow-theatre/releases/tag/v0.2.0-playtest)
+[浏览器试玩（Vercel）](https://dengying-shadow-theatre.vercel.app/)　[GitHub Pages 试玩](https://mtmt0111.github.io/dengying-shadow-theatre/)　[早期 Windows 离线版 v0.2 与录像](https://github.com/MTMT0111/dengying-shadow-theatre/releases/tag/v0.2.0-playtest)
 
-在电脑浏览器打开山水戏图，点戏台或按数字选戏。进戏时画幕展开为全屏，第一下点击或按键点响戏乐。七折均可直接选择，已通关戏目可以重演。读诗与剧情可按自己的节奏推进，收场后自动回图，通关后地图亮灯并显示“已通关”，戏印保存在当前浏览器中。
+打开山水戏图，点戏台或按数字选戏。第一下点击、触摸或按键点响戏乐。七折均可直接选择，已通关戏目可以重演。读诗与剧情可按自己的节奏推进，收场后自动回图，通关后地图亮灯并显示“已通关”，戏印保存在当前浏览器中。
 
 | 戏折 | 这一折怎么演 |
 | --- | --- |
@@ -18,9 +18,13 @@
 
 完成状态保存在当前浏览器。暂停与对白暂离保留当前现场；确认退出一折后，该折下次从头开始。已通关戏印持续保留。
 
-画幕按 16∶9 等比显示，宽屏或较高窗口居中留出戏台边缘。画内台词使用本地加载的文楷网页子集。[字体与许可](web/assets/fonts/README.md)
+**触屏**　竖屏可拖动山水戏图查看戏台，点戏台选戏。进戏后，画面在探索时跟随人物，战斗、剧情对白和筝曲演奏时可查看完整画幕。需要走位或出招时，可使用下方的触屏按钮。右上“歇场”菜单里的“换一折”也可以直接选戏。
+
+完整画幕按 16∶9 等比显示。画内台词使用本地加载的文楷网页子集。[字体与许可](web/assets/fonts/README.md)
 
 **音乐**　地图使用古筝实录，武场使用京剧锣鼓和唢呐，文戏使用中国器乐与真人戏曲录音。西厢曲为本项目原创，使用有授权的真实古筝单音采样编配，音符判定与伴奏共用音频时钟。[录音、曲目与署名](web/assets/audio/录音与授权.md) · [对白与古诗出处](web/story-libretto.js) · [视觉与素材说明](灯影戏台/AI与素材说明.txt)
+
+右上“声音设置”可分别调整背景音乐与音效的音量，也可以单独静音。设置会保存在当前浏览器。
 
 ## 运行工程
 

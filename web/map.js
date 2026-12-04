@@ -189,6 +189,42 @@ function sign(ctx, i, time, active, stamped) {
   ctx.restore();
 }
 
+function compactSign(ctx, i, time, active, stamped, keyboardFocus) {
+  const door = doors[i], textEdge = door.name.length * 12;
+  ctx.save();
+  ctx.translate(door.x, door.y);
+  ctx.font = '600 24px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#342818';
+  ctx.fillStyle = active ? '#ffe3a2' : '#fff1d3';
+  ctx.strokeText(door.name, 0, 0);
+  ctx.fillText(door.name, 0, 0);
+  lamp(ctx, -textEdge - 13, 0, active ? 1.12 : .91, time, active || stamped);
+  if (stamped) {
+    ctx.beginPath();
+    ctx.moveTo(textEdge + 7, 1);
+    ctx.lineTo(textEdge + 11, 5);
+    ctx.lineTo(textEdge + 19, -5);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#ffe3a2';
+    ctx.stroke();
+  }
+  if (active && keyboardFocus) {
+    ctx.font = '600 16px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';
+    ctx.strokeStyle = '#342818';
+    ctx.lineWidth = 3;
+    ctx.strokeText('回车入戏', 0, 24);
+    ctx.fillText('回车入戏', 0, 24);
+  }
+  ctx.restore();
+}
+
 export function createMap({enter, sprite, img, completed = new Set()}) {
   let node=0, edge=-1, distance=0, moving=false, facing=1, phase=0;
   let selected=0, hovered=-1, roadHover=null, target=null, plan=[];
@@ -310,7 +346,7 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
     if(digit)return open(Number(digit[1])-1);
     return ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS'].includes(code);
   }
-  function draw(ctx,time=0){
+  function draw(ctx,time=0,compact=false){
     ctx.save();
     const paper=img('map');
     if(paper)ctx.drawImage(paper,0,0,1600,900);
@@ -334,7 +370,8 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
       ctx.strokeStyle='#ffdc8a';ctx.lineWidth=1.4;ctx.stroke();
     }
     const active=hovered>=0?hovered:(keyboardFocus||first||node>=0&&node<doors.length?selected:-1);
-    for(let i=0;i<doors.length;i++) if(i!==active)sign(ctx,i,time,false,completed.has(doors[i].key));
+    const drawSign=compact?compactSign:sign;
+    for(let i=0;i<doors.length;i++) if(i!==active)drawSign(ctx,i,time,false,completed.has(doors[i].key));
     const p=position(), back=previousFeet(p), swing=moving?Math.sin(phase):0;
     const mirror=facing<0;
     for(const [at,w] of [[p,21],[back,28]]){
@@ -345,13 +382,13 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
     const porter=()=>sprite(ctx,'npc-porter',p.x,p.y-Math.abs(swing)*1.7,75,mirror,swing*.023,1);
     if(back.y>p.y){porter();donkey();}else{donkey();porter();}
     if(active>=0){
-      sign(ctx,active,time,true,completed.has(doors[active].key));
+      drawSign(ctx,active,time,true,completed.has(doors[active].key),keyboardFocus&&hovered<0);
     }
     ctx.restore();
   }
   function getState(){
-    const p=position();
-    return {selected,hovered,docked:node>=0&&node<doors.length?node:-1,key:doors[selected].key,
+    const p=position(), door=doors[selected];
+    return {selected,hovered,docked:node>=0&&node<doors.length?node:-1,key:door.key,selection:point(door.x,door.y),
       moving: moving||plan.length>0, position:point(p.x,p.y), target:target?{...target}:null,
       completed:doors.filter(d=>completed.has(d.key)).map(d=>d.key), keyboardFocus};
   }

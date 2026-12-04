@@ -622,8 +622,7 @@ export class Story extends Stage {
     }
     if (this.mode === 'explore') {
       this.boxes = [];
-      const objective = this.suspended ? '回到刚才的位置，继续交谈' : a.objective;
-      drawTask(c, this.id, this.toastLife > 0 ? this.toast : objective);
+      drawTask(c, this.id, this.task);
       const y = this.focus.y - (a.prop === 'mate' || a.prop === 'monk' ? 156 : 55);
       cueAt(c, this.screen(a.x), y, this.suspended ? '续谈' : a.verb, this.canAct, t, this.inputStyle);
       return;
@@ -651,10 +650,20 @@ export class Story extends Stage {
     this.boxes = panel.buttons;
     this.bounds = panel.bounds;
   }
+  get task() {
+    if (this.toastLife > 0) return this.toast;
+    return this.suspended ? '回到刚才的位置，继续交谈' : this.anchor?.objective;
+  }
   detail() {
     const talk = this.mode === 'dialogue',
       c = talk ? this.card() : null;
+    const canExplore = this.mode === 'explore' && !this.transition && !this.done;
     return {
+      cameraFull: !canExplore,
+      touchControls: canExplore ? 'story' : undefined,
+      task: canExplore ? this.task : undefined,
+      cameraActor: pt(this.screen(this.playerX), this.lane + this.depth - 165),
+      cameraFocus: pt(this.screen(this.focus.x), this.focus.y),
       stageAction: this.mode,
       physicalTarget: this.anchor ? this.markX : null,
       canInteract: this.canAct,
