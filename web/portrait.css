@@ -31,6 +31,10 @@
   }
   #stage[data-folio] .tools svg{width:20px;height:20px}
   #stage[data-folio] .tools button:active{background:#634a33}
+  @media (max-width:390px){
+    #stage[data-folio] .tools{right:max(7px,env(safe-area-inset-right))}
+    #stage[data-folio] .tools button{width:max(24px,9vw)}
+  }
   #stage[data-folio] .folio-aperture{
     position:absolute;display:block;left:0;right:0;top:var(--folio-head);height:calc(var(--folio-band) - var(--folio-head));
     overflow:hidden;z-index:0;isolation:isolate;

@@ -22,22 +22,66 @@ const icons={
   map:'<path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/>',
   audio:'<path d="M3 9h4l5-4v14l-5-4H3zM15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/>',
   silent:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6"/>',
+  levels:'<path d="M6 3v7m0 4v7m6-18v12m0 4v2m6-18v2m0 4v12M3 10h6m0 9h6m0-14h6M3 14h6m0 1h6m0-6h6"/>',
   full:'<path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/>',
   pause:'<path d="M8 5v14m8-14v14" stroke-width="2.7"/>'
 };
 function icon(id,key){$(id).innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[key]+'</svg>';}
-icon('mapButton','map');icon('full','full');icon('pause','pause');
+icon('mapButton','map');icon('soundSettings','levels');icon('full','full');icon('pause','pause');
 function stored(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
 function store(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
 const remembered=stored('dengying.seals.v1',[]);
 const seals=new Set(Array.isArray(remembered)?remembered.filter(key=>route.includes(key)):[]);
 const sound=new StageSound(), keys=new Set(),coarse=matchMedia('(pointer:coarse)');
+const audioDialog=$('audioDialog'), soundSettings=$('soundSettings'), menuSoundSettings=$('menuSoundSettings');
 let mode='loading', current='map', act=0, scene=null, map=null, paused=false, pointer=null;
 let generation=0, requestKey='map', cueTime=0, t=0, previous=0, currentHint='';
 let muted=stored('dengying.muted.v1',false)===true;
 function setVolume(){sound.mute(muted);icon('mute',muted?'silent':'audio');$('mute').setAttribute('aria-label',muted?'开启声音':'静音');$('mute').setAttribute('aria-pressed',String(muted));}
 setVolume();
 function openSound(){void sound.unlock();}
+
+const audioKey = 'dengying.audio.v1';
+const savedAudio = stored(audioKey, {});
+const audioControls = ['music', 'effects'].map(channel => {
+  const volume = $(channel + 'Volume'), enabled = $(channel + 'Enabled'), percent = $(channel + 'Percent');
+  const saved = savedAudio[channel];
+  const level = saved?.volume;
+  volume.value = Number.isFinite(level) ? Math.round(Math.max(0, Math.min(100, level))) : 100;
+  enabled.checked = saved?.enabled !== false;
+  for (const control of [volume, enabled]) control.addEventListener('input', () => {
+    applyAudioSettings();
+    store(audioKey, Object.fromEntries(audioControls.map(({channel, volume, enabled}) =>
+      [channel, {volume: volume.valueAsNumber, enabled: enabled.checked}])));
+  });
+  return {channel, volume, enabled, percent};
+});
+function applyAudioSettings() {
+  const levels = audioControls.map(({volume, enabled, percent}) => {
+    const value = volume.valueAsNumber;
+    percent.textContent = value + '%';
+    volume.setAttribute('aria-valuetext', percent.textContent);
+    return enabled.checked ? value / 100 : 0;
+  });
+  sound.setLevels(...levels);
+}
+applyAudioSettings();
+
+let audioOpener;
+function showAudioSettings(opener) {
+  if (audioDialog.open || mode === 'loading') return;
+  releaseInputs();
+  audioOpener = opener;
+  openSound();
+  audioDialog.showModal();
+}
+soundSettings.addEventListener('click', () => showAudioSettings(soundSettings));
+menuSoundSettings.addEventListener('click', () => showAudioSettings(menuSoundSettings));
+audioDialog.addEventListener('close', () => {
+  const target = paused && audioOpener !== menuSoundSettings ? $('resume') : audioOpener;
+  target?.focus({preventScroll: true});
+});
+
 function say(text,seconds=4.1){$('cue').textContent=text;$('cue').classList.toggle('visible',!!text);cueTime=seconds;}
 function resize(){
   const w=innerWidth,h=innerHeight;
@@ -55,7 +99,7 @@ function setMode(value){
   $('stageDots').hidden=!['play','end'].includes(value);
   $('mapButton').hidden=current==='map';
   $('pad').hidden=!(coarse.matches&&value==='play'&&!paused);
-  $('pause').disabled=value==='loading';$('menu').hidden=!paused;
+  $('pause').disabled=soundSettings.disabled=value==='loading';$('menu').hidden=!paused;
 }
 function releaseInputs(){
   for(const code of keys){if(mode==='map')map?.key(code,false);else scene?.key(code,false);}
@@ -158,9 +202,13 @@ function input(code,down){
 }
 const controls=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Enter','NumpadEnter','KeyW','KeyA','KeyS','KeyD','KeyJ','ShiftLeft','ShiftRight']);
 window.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(audioDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.code==='Escape'){e.preventDefault();if(!e.repeat)menu();return;}
   if(paused || mode==='loading')return;
+  if(e.code==='KeyO'&&(e.target===canvas||e.target===soundSettings)){
+    if(!e.repeat)showAudioSettings(e.target);
+    return;
+  }
   if(e.code==='Backspace'){e.preventDefault();if(current!=='map')showMap(current);return;}
   if(e.code==='KeyM'){if(!e.repeat)$('mute').click();return;}
   if(e.code==='KeyF'){if(!e.repeat)$('full').click();return;}
@@ -196,7 +244,7 @@ $('full').onclick=async()=>{
 };
 function frame(now){
   const dt=previous?Math.min(.09,(now-previous)/1000):0;previous=now;
-  if(!paused&&!document.hidden){
+  if(!paused&&!audioDialog.open&&!document.hidden){
     t+=dt;if(mode==='play')scene.update(dt,keys);else if(mode==='map')map.update(dt,keys);
     if(cueTime>0){cueTime-=dt;if(cueTime<=0)$('cue').classList.remove('visible');}
   }

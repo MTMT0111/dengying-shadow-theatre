@@ -46,6 +46,8 @@ export class StageSound {
     this.enabled = false;
     this.paused = false;
     this.muted = false;
+    this.musicLevel = 1;
+    this.effectsLevel = 1;
     this.away = false;
     this.active = null;
     this.bedRequest = null;
@@ -83,8 +85,12 @@ export class StageSound {
       this.music = this.ctx.createGain();
       this.phraseDuck = this.ctx.createGain();
       this.effects = this.ctx.createGain();
-      this.music.connect(this.phraseDuck).connect(this.master);
-      this.effects.connect(this.master);
+      this.musicVolume = this.ctx.createGain();
+      this.effectsVolume = this.ctx.createGain();
+      this.musicVolume.gain.value = this.musicLevel;
+      this.effectsVolume.gain.value = this.effectsLevel;
+      this.music.connect(this.phraseDuck).connect(this.musicVolume).connect(this.master);
+      this.effects.connect(this.effectsVolume).connect(this.master);
 
       const limiter = this.ctx.createDynamicsCompressor();
       limiter.threshold.value = -3;
@@ -211,7 +217,7 @@ export class StageSound {
       // Wujiapo's bed already contains a different singer. Fade it out ahead of the entrance.
       this.mixForVoice(true);
       this.voicePlayed = true;
-      const voice = this.oneShot(buffer, vocals[key], this.master, now + .19);
+      const voice = this.oneShot(buffer, vocals[key], this.musicVolume, now + .19);
       this.voice = voice;
       voice.source.addEventListener('ended', () => {
         if (this.voice !== voice || this.disposed) return;
@@ -227,7 +233,12 @@ export class StageSound {
     const now = this.ctx.currentTime;
     ramp(this.music.gain, playing ? (this.key === 'wjiapo' ? 0 : .10) : 1,
       now, playing ? .17 : .75);
-    ramp(this.effects.gain, playing ? .42 : 1, now, playing ? .12 : .40);
+    this.duckEffectsForVoice(playing);
+  }
+
+  duckEffectsForVoice(playing) {
+    const audible = playing && this.musicLevel > 0;
+    ramp(this.effects.gain, audible ? .42 : 1, this.ctx.currentTime, audible ? .12 : .40);
   }
 
   clearVoice() {
@@ -269,7 +280,7 @@ export class StageSound {
 
   cue(name) {
     if (!has(cues, name) || !this.ctx || this.disposed || this.paused ||
-      this.muted || this.away || document.hidden) return;
+      this.muted || !this.effectsLevel || this.away || document.hidden) return;
 
     const cue = cues[name], epoch = this.hitEpoch, requested = performance.now();
     if (requested - (this.lastCue.get(name) ?? -Infinity) < cue.interval * 1000) return;
@@ -291,6 +302,23 @@ export class StageSound {
         gain.linearRampToValueAtTime(1, now + 1.75);
       }
     }).catch(() => {});
+  }
+
+  setLevels(music, effects) {
+    const previousMusic = this.musicLevel, previousEffects = this.effectsLevel;
+    this.musicLevel = music;
+    this.effectsLevel = effects;
+    if (!this.ctx || this.disposed) return;
+
+    const now = this.ctx.currentTime;
+    if (music !== previousMusic) {
+      ramp(this.musicVolume.gain, music, now, .06);
+      if (this.voice && (!music || !previousMusic)) this.duckEffectsForVoice(true);
+    }
+    if (effects !== previousEffects) {
+      ramp(this.effectsVolume.gain, effects, now, .06);
+      if (!effects) this.clearCues();
+    }
   }
 
   pause(value) {

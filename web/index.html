@@ -22,6 +22,7 @@
   <nav class="tools" aria-label="戏台控制">
     <button id="mapButton" aria-label="回戏图" title="回戏图（Backspace）" hidden></button>
     <button id="mute" aria-label="静音" title="声音（M）"></button>
+    <button id="soundSettings" aria-label="声音设置" aria-haspopup="dialog" aria-controls="audioDialog" aria-keyshortcuts="O" title="声音设置（O）"></button>
     <button id="full" aria-label="全屏" title="全屏（F）"></button>
     <button id="pause" aria-label="操作与暂停" title="操作与暂停（Esc）"></button>
   </nav>
@@ -38,7 +39,7 @@
   </div></div>
   <section id="menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle" hidden>
     <div class="menu-paper"><h2 id="menuTitle">歇台</h2><p id="menuHelp"></p>
-    <div class="menu-actions"><button id="resume" class="primary">继续</button><button id="assist">指点一招</button><button id="replay">重演</button><button id="back">回戏图</button></div>
+    <div class="menu-actions"><button id="resume" class="primary">继续</button><button id="assist">指点一招</button><button id="replay">重演</button><button id="back">回戏图</button><button id="menuSoundSettings" aria-haspopup="dialog" aria-controls="audioDialog">声音设置</button></div>
     <details id="folds"><summary>七折戏目</summary><div id="operaLinks"></div></details>
     <a class="credits" href="https://github.com/MTMT0111/dengying-shadow-theatre/blob/main/web/assets/audio/%E5%BD%95%E9%9F%B3%E4%B8%8E%E6%8E%88%E6%9D%83.md" target="_blank" rel="noopener">录音与署名</a></div>
   </section>
@@ -46,6 +47,22 @@
     <div class="end-paper"><div class="seal end-seal">演毕</div><h2 id="endTitle">收戏</h2>
     <div class="menu-actions"><button id="continue" class="primary">下一折</button><button id="endMap">回戏图</button></div></div>
   </section>
+  <dialog id="audioDialog" class="audio-paper" aria-labelledby="audioTitle">
+    <h2 id="audioTitle">声音设置</h2>
+    <div class="audio-channel">
+      <label for="musicVolume">背景音乐音量</label>
+      <label class="audio-switch"><input id="musicEnabled" type="checkbox" checked autofocus>开启<span class="sr">背景音乐</span></label>
+      <input id="musicVolume" type="range" min="0" max="100" value="100">
+      <span id="musicPercent" aria-hidden="true">100%</span>
+    </div>
+    <div class="audio-channel">
+      <label for="effectsVolume">音效音量</label>
+      <label class="audio-switch"><input id="effectsEnabled" type="checkbox" checked>开启<span class="sr">音效</span></label>
+      <input id="effectsVolume" type="range" min="0" max="100" value="100">
+      <span id="effectsPercent" aria-hidden="true">100%</span>
+    </div>
+    <form method="dialog"><button id="closeSoundSettings">完成</button></form>
+  </dialog>
 </main>
 <script type="module" src="./host.js"></script>
 </body></html>
