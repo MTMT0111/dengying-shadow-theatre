@@ -9,7 +9,7 @@ export function createTheatre(key, api){
   if(key==='river'||key==='ferry')key='jiehuodu';
   const Cast={
     jiehuodu:Ferry,nezha:Battle,wukong:Battle,liangzhu:Story,baishe:Story,
-    xixiang:Chamber,wjiapo:Chamber
+    xixiang:Chamber,wjiapo:Story
   };
   const Episode=Cast[key];if(!Episode)throw new RangeError('未知戏目 '+key);
   const stage=new Episode(key,api);stage.start();return stage;

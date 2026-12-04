@@ -72,7 +72,7 @@ function stageIds(key) {
     for (const id of [rig.body,rig.arm,rig.upper]) if (id) ids.add(id);
     if (rig.legs) for (const suffix of ['-stride-core','-leg-a','-leg-b']) ids.add(key+suffix);
   }
-  if (key === 'jiehuodu' || key === 'baishe') ids.add('jiehuodu-boat');
+  if (key === 'jiehuodu') ids.add('jiehuodu-boat');
   if (key === 'nezha' || key === 'wukong') {
     catalog.monsters.filter(id => id.startsWith(key === 'nezha' ? 'sea-' : 'fire-')).forEach(id => ids.add(id));
   }
@@ -260,6 +260,12 @@ export function background(g, key, act = 0, camera = .5, time = 0) {
   leaveEastSea(g);
   const travel=(clamp(camera)-.5)*2;
   const top=catalog.near[id]*H;
+  if(key==='xixiang'){
+    g.drawImage(plate,0,0,W,H);
+    atmosphere(g,moods[key][index],time,0);
+    g.drawImage(near,0,top,W,H-top);
+    return true;
+  }
   g.save();
   // A common narrow overdraw allows each layer to move without exposing a canvas edge.
   const overscan=46, wide=W+2*overscan, distant=travel*-9, middle=travel*-23;

@@ -1,4 +1,4 @@
-// node tools/verify-desktop-battle.cjs [page URL] [screenshot directory]
+// node tools/verify-desktop-battle.cjs [page URL] [screenshot directory] [nezha|wukong]
 // Requires Playwright and desktop Chrome. CHROME_PATH may point to its executable.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,7 +21,9 @@ function getPlaywright() {
   throw Error('Install playwright or add it to NODE_PATH, then run this check again.');
 }
 const pageURL = new URL(process.argv[2] || 'http://127.0.0.1:8437/');
-const directory = path.resolve(process.argv[3] || path.join(os.tmpdir(), 'dengying-desktop', pageURL.hostname));
+const opera=process.argv[4]||'nezha';
+assert(['nezha','wukong'].includes(opera),'Choose nezha or wukong');
+const directory = path.resolve(process.argv[3] || path.join(os.tmpdir(), 'dengying-desktop', pageURL.hostname,opera));
 fs.mkdirSync(directory, {recursive:true});
 
 async function openDesktop(chromium) {
@@ -63,8 +65,8 @@ async function openDesktop(chromium) {
 // This pilot only observes the same episode state that the desktop host exposes.
 // Every gameplay action below is sent through the page's real keyboard handlers.
 function playKeys(s, t, timers) {
-  const keys = new Set(), x = s.playerX - s.camera;
-  if (s.transition || s.recovering) return keys;
+  const keys = new Set(), x = s.playerX - s.camera, fire=s.key==='wukong';
+  if (s.transition || s.outcome!=='active') return keys;
   function turnToward(target, distance) {
     const dx = target - x, direction = dx >= 0 ? 1 : -1;
     if (Math.abs(dx) > distance || direction !== s.facing) keys.add(direction > 0 ? 'KeyD' : 'KeyA');
@@ -76,10 +78,10 @@ function playKeys(s, t, timers) {
   }
   if (s.phase === 'counter' || s.phase === 'crests') {
     const target = s.crests.find(crest => crest.alive);
-    const stand = target.x - 177, gap = Math.abs(target.x - x);
+    const stand = target.x - (fire?104:177), gap = Math.abs(target.x - x);
     if (Math.abs(stand - x) > 28) keys.add(stand > x ? 'KeyD' : 'KeyA');
     else if (s.facing !== 1) keys.add('KeyD');
-    if (gap < 336) {
+    if (gap < (fire?198:336)) {
       if (target.high && s.lift < 5 && t >= timers.jump) {
         keys.add('KeyW');
         timers.jump = t + .54;
@@ -92,16 +94,18 @@ function playKeys(s, t, timers) {
   const enemy = s.foes.filter(foe => foe.hp > 0)
     .sort((a,b) => Math.abs(a.screenX - x) - Math.abs(b.screenX - x))[0];
   if (!enemy) return keys;
-  const near = Math.abs(enemy.screenX - x) < 339;
-  turnToward(enemy.screenX, 206);
+  const gap=Math.abs(enemy.screenX-x),near=gap<(fire?205:339);
+  turnToward(enemy.screenX, fire?105:206);
+  if(near && !keys.size)keys.add('KeyS');
   if (near) keys.add('KeyJ');
   if (near && t >= timers.skill && s.energy >= s.skillCost && s.skillCooldown === 0) {
     keys.add('KeyK');
     timers.skill = t + 5.1;
   }
-  if (enemy.tell && t >= timers.dodge && s.dodgeCooldown === 0) {
-    keys.add('KeyL');
-    timers.dodge = t + 3.1;
+  const danger=s.foes.some(e=>e.hp&&(e.charging||e.windup>.68)&&Math.abs(e.screenX-x)<340);
+  if (danger && t >= timers.dodge && s.dodgeCooldown === 0) {
+    keys.delete('KeyS');keys.add('KeyL');
+    timers.dodge = t + 1.6;
   }
   return keys;
 }
@@ -114,7 +118,7 @@ async function run() {
     page.on('pageerror', error => errors.push(error.message));
     // Observe both the visible canvas and the offscreen plate used on 16:10 monitors.
     await page.addInitScript(() => {
-      window.battleTextDraws = 0;
+      window.battleWords = new Set();
       window.curtain = {end:null,returned:null,keys:[],result:null};
       document.addEventListener('DOMContentLoaded',()=>{
         const stage=document.querySelector('#stage');
@@ -132,7 +136,7 @@ async function run() {
       for (const method of ['fillText', 'strokeText']) {
         const draw = CanvasRenderingContext2D.prototype[method];
         CanvasRenderingContext2D.prototype[method] = function(...args) {
-          if (document.getElementById('stage')?.dataset.mode === 'play') window.battleTextDraws++;
+          if (document.getElementById('stage')?.dataset.mode === 'play') window.battleWords.add(String(args[0]));
           return draw.apply(this, args);
         };
       }
@@ -140,38 +144,70 @@ async function run() {
     await page.goto(pageURL.href, {waitUntil:'domcontentloaded'});
     await page.waitForFunction(() => window.dengyingState?.().mode === 'map', null, {timeout:60000});
     await page.bringToFront();
-    await page.keyboard.press('Digit2');
+    await page.keyboard.press(opera==='nezha'?'Digit2':'Digit3');
     await page.waitForFunction(() => window.dengyingState().mode === 'play' &&
       document.fullscreenElement === document.documentElement && matchMedia('(display-mode:fullscreen)').matches &&
       Math.abs(innerHeight-screen.height)<=1 && Math.abs(innerWidth-screen.width)<=1, null, {timeout:60000});
-    const actualView = await page.evaluate(() => ({
-      canvas:[document.querySelector('canvas').clientWidth, document.querySelector('canvas').clientHeight],
-      viewport:[innerWidth, innerHeight], monitor:[screen.width, screen.height],
-      full:document.fullscreenElement?.tagName
-    }));
+    const actualView = await page.evaluate(() => {
+      const canvas=document.querySelector('canvas'),r=canvas.getBoundingClientRect();
+      return {canvas:[r.width,r.height], position:[r.x,r.y], backing:[canvas.width,canvas.height],
+        viewport:[innerWidth,innerHeight],monitor:[screen.width,screen.height],full:document.fullscreenElement?.tagName,
+        typeface:[...document.fonts].some(font=>font.family.replaceAll('"','')==='Theatre Kai'&&font.status==='loaded')};
+    });
     actualView.nativeWindow=(await session.send('Browser.getWindowForTarget')).bounds;
     assert.equal(actualView.nativeWindow.windowState,'fullscreen');
     assert.equal(actualView.full,'HTML');
-    assert.deepEqual(actualView.canvas, actualView.viewport);
+    const [vw,vh]=actualView.viewport,[cw,ch]=actualView.canvas,[left,top]=actualView.position;
+    const fit=Math.min(vw/16,vh/9);
+    assert(Math.abs(cw-16*fit)<1&&Math.abs(ch-9*fit)<1,'the stage should fit uniformly at 16:9');
+    assert(Math.abs(2*left+cw-vw)<1&&Math.abs(2*top+ch-vh)<1,'centered letterboxing');
+    assert.equal(actualView.backing[0]*9,actualView.backing[1]*16);
+    assert(actualView.typeface,'Theatre Kai loaded');
     console.log('Fullscreen after the map keyboard selection:', JSON.stringify(actualView));
 
-    const held = new Set(), start = Date.now(), timers = {skill:3, dodge:4, jump:0};
+    const held = new Set(), timers = {skill:1.5, dodge:2, jump:0};
     async function input(keys) {
       for (const code of [...held]) if (!keys.has(code)) { await page.keyboard.up(code); held.delete(code); }
       for (const code of keys) if (!held.has(code)) { await page.keyboard.down(code); held.add(code); }
     }
     async function capture(name, s) {
       if (captures[name]) return;
-      assert.equal(await page.locator('button:visible, [role="button"]:visible').count(), 0, 'visible stage button');
+      assert.equal(await page.locator('#pad:visible, #keyLegend:visible').count(), 0, 'obsolete desktop key caps');
       assert(await page.evaluate(() => document.fullscreenElement === document.documentElement));
       await page.screenshot({path:path.join(directory, name+'.jpg'), quality:93});
       captures[name] = {act:s.act+1, phase:s.phase, boss:s.bossPhase, foes:s.defeated, hp:s.hp};
       console.log(name, JSON.stringify(captures[name]));
     }
-    let s, closing=false;
+    // Deliberately meet an enemy and offer no defense. Check that there is no automatic rescue or seal.
+    let s;const failureDeadline=Date.now()+110000;
+    do {
+      if(Date.now()>=failureDeadline)throw Error('Expected the undefended player to fall');
+      s=await page.evaluate(()=>dengyingState());
+      if(s.outcome==='defeat')break;
+      if(s.paused){await page.bringToFront();await page.keyboard.press('KeyP');continue;}
+      const hero=s.playerX-s.camera;
+      const foe=s.foes.filter(f=>f.hp).sort((a,b)=>Math.abs(a.screenX-hero)-Math.abs(b.screenX-hero))[0];
+      const dx=foe.screenX-hero;
+      await input(Math.abs(dx)>23?new Set([dx>0?'KeyD':'KeyA']):new Set());
+      await page.waitForTimeout(90);
+    } while(true);
+    await input(new Set());await page.waitForTimeout(1400);
+    s=await page.evaluate(()=>dengyingState());
+    assert(s.outcome==='defeat'&&s.hp===0&&s.retryReady&&!s.seals.includes(opera));
+    await capture('00-defeat',s);
+    if(opera==='nezha')await page.keyboard.press('Enter');
+    else {
+      const r=await page.locator('#screen').boundingBox();
+      await page.mouse.click(r.x+r.width*.5,r.y+r.height*.35);
+    }
+    await page.waitForFunction(()=>dengyingState().mode==='play'&&dengyingState().outcome==='active'&&dengyingState().hp===100);
+    s=await page.evaluate(()=>dengyingState());
+    assert(s.act===0&&s.defeated===0&&s.hits===0);
+    const start=Date.now();let closing=false;
     while (Date.now() - start < 220000) {
       s = await page.evaluate(() => dengyingState());
       if (s.mode !== 'play') break;
+      assert.notEqual(s.outcome,'defeat','active pilot lost '+JSON.stringify(s.combat));
       if (s.paused) {
         await input(new Set());
         await page.bringToFront();
@@ -188,6 +224,7 @@ async function run() {
       if (s.bossPhase === 1 && s.foes.some(e => e.boss && e.tell)) await capture('03-drums',s);
       if (s.bossPhase === 2 && s.phase === 'counter') await capture('04-double-tide',s);
       if (s.bossPhase === 3 && s.phase === 'fight') await capture('05-last-drum',s);
+      if(s.outcome==='victory') await capture('06-victory',s);
       await page.waitForTimeout(55);
     }
     await input(new Set());
@@ -197,20 +234,23 @@ async function run() {
     assert.deepEqual(s.combat.bossForms,[1,2,3]);
     assert.equal(s.combat.defeated,15);
     assert.equal(s.combat.seals,8);
-    assert.equal(Object.keys(captures).length,5);
+    assert.equal(s.outcome,'victory');
+    assert.equal(Object.keys(captures).length,7);
     const end = Date.now();
     // Release controls, then send no input at all during the curtain call.
     await page.waitForFunction(() => dengyingState().mode === 'map', null, {timeout:12000});
-    const result = await page.evaluate(() => ({seals:dengyingState().seals, words:window.battleTextDraws,
+    const result = await page.evaluate(() => ({seals:dengyingState().seals, words:[...window.battleWords],
       returnKeys:window.curtain.keys, returned:(window.curtain.returned-window.curtain.end)/1000}));
     const returned=result.returned;
     assert.deepEqual(result.returnKeys,[]);
     assert(returned >= 1.85 && returned < 7, 'automatic return duration: '+returned+'s');
-    assert(result.seals.includes('nezha'));
-    assert.equal(result.words,0);
+    assert(result.seals.includes(opera));
+    for(const word of ['得胜','败阵','点击戏幕或按回车重试'])assert(result.words.includes(word),word);
+    assert(result.words.some(text=>/^气血\s*0\s*\/\s*100$/.test(text)));
+    assert(result.words.some(text=>text.includes(opera==='nezha'?'套潮眼':'破火印')));
     assert.deepEqual(errors,[]);
-    const report = {url:pageURL.href, actualView, realSeconds:(end-start)/1000,
-      returnSeconds:returned, combat:s.combat, canvasTextCalls:result.words, visibleBattleButtons:0, captures};
+    const report = {url:pageURL.href, opera, actualView, realSeconds:(end-start)/1000,
+      returnSeconds:returned, combat:s.combat, verdicts:['败阵','得胜'],captures};
     fs.writeFileSync(path.join(directory,'report.json'),JSON.stringify(report,null,2));
     console.log('Passed.', JSON.stringify(report));
   } finally { await close(); }

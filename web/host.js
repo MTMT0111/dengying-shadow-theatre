@@ -5,17 +5,22 @@ import {StageSound} from './sound.js';
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), canvas=$('screen'), output=canvas.getContext('2d',{alpha:false});
-const plate=document.createElement('canvas'), painter=plate.getContext('2d',{alpha:false});
-const names={jiehuodu:'借火渡',nezha:'哪吒闹海',wukong:'三借芭蕉扇',liangzhu:'梁祝',xixiang:'西厢听琴',wjiapo:'武家坡',baishe:'游湖借伞'};
+const typeReady=document.fonts.load('24px "Theatre Kai"','灯').catch(()=>[]);
+const names={jiehuodu:'借火渡',nezha:'哪吒闹海',wukong:'三借芭蕉扇',liangzhu:'梁祝',xixiang:'西厢记',wjiapo:'武家坡',baishe:'白蛇传·断桥'};
 const route=Object.keys(names);
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
-const saved=read('dengying.seals.v1',[]);
-const seals=new Set(Array.isArray(saved)?saved.filter(k=>route.includes(k)):[]);
+const sealKey='dengying.seals.v1', seals=new Set();
+function readSeals(){
+  const saved=read(sealKey,[]);
+  if(Array.isArray(saved))for(const key of saved)if(route.includes(key))seals.add(key);
+}
+readSeals();
+window.addEventListener('storage',e=>{if(e.key===sealKey)readSeals();});
 const sound=new StageSound(),keys=new Set();
 let mode='loading',current='map',scene=null,map=null,act=0,paused=false,request=0;
 let pointer=null,askedFull=false,muted=read('dengying.muted.v1',false)===true;
-let previous=0,time=0,endTime=0,projection=null;
+let previous=0,time=0,endTime=0;
 sound.mute(muted);
 
 function setMode(next){
@@ -43,7 +48,7 @@ function failed(error,id){
 async function openMap(arrival){
   const id=loading('map');sound.scene('map');
   try{
-    await prepareMap(n=>{if(request===id)$('loadBar').value=n;});
+    await Promise.all([typeReady,prepareMap(n=>{if(request===id)$('loadBar').value=n;})]);
     if(request!==id)return;
     if(!map)map=createMap({enter,sprite,img,completed:seals});
     if(arrival)map.arrive(arrival);
@@ -66,12 +71,13 @@ async function enter(key){
   try{
     await prepareStage(key,n=>{if(id===request)$('loadBar').value=n;});
     if(id!==request)return;
-    scene=createTheatre(key,{img,sprite,background,puppet,sfx:name=>sound.cue(name),
+    scene=createTheatre(key,{img,sprite,background,puppet,music:sound,sfx:name=>sound.cue(name),
+      restart(){if(request===id&&mode==='play')void enter(key);},
       act(next){act=next;if(key==='jiehuodu'&&next===2)sound.scene('bridge');else sound.act(next);},
       finish(){
-        if(mode!=='play')return;
-        seals.add(key);save('dengying.seals.v1',[...seals]);cancelInput();
-        endTime=2;setMode('end');$('travelStatus').textContent=names[key]+'，演毕';
+        if(request!==id||mode!=='play')return;
+        readSeals();seals.add(key);save(sealKey,[...seals]);cancelInput();
+        endTime=2;setMode('end');$('travelStatus').textContent=names[key]+'，已通关';
       }
     });
     setMode('play');$('travelStatus').textContent=names[key];focusStage();
@@ -79,41 +85,21 @@ async function enter(key){
 }
 $('retry').onclick=()=>current==='map'?openMap():enter(current);
 
-// Extend only the outer painted margins on monitors wider or taller than the
-// original composition. Puppets in the central playing area keep their proportions.
+// All paintings, puppets, hit boxes and HUD share the same uniform stage scale.
 function resize(){
-  const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
-  const density=Math.min(devicePixelRatio||1,2,2400/w,1500/h);
-  canvas.width=Math.max(1,Math.round(w*density));canvas.height=Math.max(1,Math.round(h*density));
-  const scale=Math.min(canvas.width/1600,canvas.height/900);
-  plate.width=Math.max(1,Math.round(1600*scale));plate.height=Math.max(1,Math.round(900*scale));
-  const wide=canvas.width/1600>canvas.height/900;
-  const total=wide?1600:900, edge=wide?280:177;
-  const dimension=wide?canvas.width:canvas.height;
-  const margin=(dimension-(total-2*edge)*scale)/2;
-  projection={wide,source:[0,edge,total-edge,total],dest:[0,margin,dimension-margin,dimension],direct:Math.abs(canvas.width*9-canvas.height*16)<17};
+  const rect=canvas.getBoundingClientRect();
+  if(!rect.width||!rect.height)return;
+  const density=Math.min(devicePixelRatio||1,2);
+  const unit=Math.max(1,Math.min(150,Math.round(Math.min(rect.width/16,rect.height/9)*density)));
+  if(canvas.width!==16*unit||canvas.height!==9*unit){
+    canvas.width=16*unit;canvas.height=9*unit;
+  }
 }
+new ResizeObserver(resize).observe(canvas);
 window.addEventListener('resize',resize);resize();
 function coords(e){
-  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
-  if(projection.direct)return [x*1600,y*900];
-  const {wide,source,dest}=projection,v=wide?x*canvas.width:y*canvas.height;
-  const i=v<dest[1]?0:v<dest[2]?1:2;
-  const pos=source[i]+(v-dest[i])*(source[i+1]-source[i])/(dest[i+1]-dest[i]);
-  return wide?[pos,y*900]:[x*1600,pos];
-}
-function present(){
-  const {wide,source,dest}=projection;
-  for(let i=0;i<3;i++){
-    const length=source[i+1]-source[i],start=Math.round(dest[i]),span=Math.round(dest[i+1])-start;
-    if(wide){
-      const ratio=plate.width/1600;
-      output.drawImage(plate,source[i]*ratio,0,length*ratio,plate.height,start,0,span,canvas.height);
-    }else{
-      const ratio=plate.height/900;
-      output.drawImage(plate,0,source[i]*ratio,plate.width,length*ratio,0,start,canvas.width,span);
-    }
-  }
+  const r=canvas.getBoundingClientRect();
+  return [(e.clientX-r.left)*1600/r.width,(e.clientY-r.top)*900/r.height];
 }
 const controls=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyJ','KeyK','KeyL','Space','Enter','NumpadEnter','ShiftLeft','ShiftRight']);
 function input(code,down){
@@ -178,12 +164,11 @@ function frame(now){
     if(mode==='play')scene.update(dt,keys);else if(mode==='map')map.update(dt,keys);
     else if(mode==='end'&&(endTime-=dt)<=0)void openMap(current);
   }
-  const ctx=projection.direct?output:painter;
+  const ctx=output;
   ctx.setTransform(ctx.canvas.width/1600,0,0,ctx.canvas.height/900,0,0);
   if(mode==='map')map.draw(ctx,time);
   else if((mode==='play'||mode==='end')&&scene)scene.draw(ctx);
   else{ctx.fillStyle='#55452f';ctx.fillRect(0,0,1600,900);const paper=img('map');if(paper)ctx.drawImage(paper,0,0,1600,900);}
-  if(!projection.direct)present();
   requestAnimationFrame(frame);
 }
 window.dengyingState=()=>({...((mode==='map'?map:scene)?.getState()||{}),mode,key:current,ready:mode!=='loading',paused,seals:[...seals],act});

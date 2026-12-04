@@ -8,11 +8,12 @@
   <title>灯影录 · 万象戏匣</title>
   <link rel="icon" href="./deng.svg" type="image/svg+xml">
   <link rel="preload" as="image" href="./assets/art/map.webp">
+  <link rel="preload" as="font" href="./assets/fonts/theatre-kai.woff" type="font/woff" crossorigin>
   <link rel="stylesheet" href="./stage.css">
 </head>
 <body>
 <main id="stage" data-mode="loading">
-  <canvas id="screen" width="1600" height="900" aria-label="皮影戏幕。数字一到七选戏。方向键或 WASD 移动，J 操签，武戏中 K 使招、L 闪身。P 暂停，退格回图。" tabindex="0"></canvas>
+  <canvas id="screen" width="1600" height="900" aria-label="皮影戏幕。数字一到七选戏。文戏点选或用方向键、回车应答，西厢点击琴弦。武戏方向键或 WASD 移动，J 普攻、K 使招、L 闪身。P 暂停，退格回图。" tabindex="0"></canvas>
   <div id="loading" role="status" aria-label="正在展开画幕">
     <div id="loadInk" aria-hidden="true"></div><progress id="loadBar" max="1" value="0"></progress>
     <button id="retry" hidden>重新展开</button>

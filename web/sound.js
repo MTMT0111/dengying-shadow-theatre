@@ -6,11 +6,11 @@ const beds = {
   nezha: {gain: .43, duration: 35.84},
   wukong: {gain: .47, duration: 29.44},
   liangzhu: {gain: .26, duration: 32.1},
-  xixiang: {gain: .41, duration: 36.8},
+  xixiang: {instrument: true},
   wjiapo: {gain: .22, duration: 48},
   baishe: {gain: .31, duration: 30.25},
 };
-const vocals = {wjiapo: .32, baishe: .64};
+const vocals = {wjiapo: .32};
 const cues = {
   wood: {gain: .27, interval: .11, group: 'action'},
   light: {gain: .32, interval: .23, group: 'action', length: .58},
@@ -131,6 +131,7 @@ export class StageSound {
   scene(key, {restart = false} = {}) {
     if (!has(beds, key) || this.disposed) return;
     if (this.key !== key || restart) {
+      this.stopZheng();
       this.key = key;
       this.index = 0;
       this.bedRequest = null;
@@ -167,7 +168,7 @@ export class StageSound {
   }
 
   startBed() {
-    if (this.active || this.bedRequest) return;
+    if (this.active || this.bedRequest || beds[this.key].instrument) return;
     const key = this.key, bed = beds[key], request = {};
     this.bedRequest = request;
     this.buffer(bed.file || key).then(buffer => {
@@ -188,6 +189,67 @@ export class StageSound {
     }).catch(() => {}).finally(() => {
       if (this.bedRequest === request) this.bedRequest = null;
     });
+  }
+
+  // The hand-played melody, scheduled left hand and visual score share this transport.
+  // Suspending the context freezes both scheduled sources and the playhead.
+  async startZheng(accompaniment) {
+    this.stopZheng();
+    const take = {nodes:new Set(), bus:null, samples:null, start:0};
+    this.zheng = take;
+    if (!await this.unlock()) throw new Error('Audio gesture required');
+    const names = ['zheng-a3','zheng-g4','zheng-d5'];
+    const samples = await Promise.all(names.map(name => this.buffer(name)));
+    if (this.zheng !== take || this.key !== 'xixiang' || this.disposed) return null;
+    take.samples = samples;
+    take.bus = this.ctx.createGain();
+    take.bus.connect(this.music);
+    take.start = Math.max(this.ctx.currentTime + .11, this.bedReadyAt);
+    for (const n of accompaniment) {
+      this.zhengNote(take, n.pitch, take.start+n.time, n.gain, n.length);
+    }
+    let last = 0;
+    return {
+      position: () => {
+        const ctx = this.ctx;
+        const stamp = ctx.getOutputTimestamp?.();
+        let audible = ctx.currentTime;
+        if (ctx.state === 'running' && stamp && stamp.performanceTime > 0) {
+          const drift = Math.max(0,Math.min(.07,(performance.now()-stamp.performanceTime)/1000));
+          audible = Math.min(ctx.currentTime,stamp.contextTime+drift);
+        }
+        last = Math.max(last, audible-take.start);
+        return last;
+      },
+      strike: (pitch, gain = .65) => {
+        if (this.zheng === take && this.canPlay()) this.zhengNote(take, pitch, this.ctx.currentTime+.003, gain, 2.35);
+      },
+    };
+  }
+
+  zhengNote(take, pitch, when, level, length) {
+    const tunings = [57.11, 66.96, 73.96];
+    const index = pitch <= 62 ? 0 : pitch <= 70 ? 1 : 2;
+    const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    source.buffer = take.samples[index];
+    const rate = Math.pow(2,(pitch-tunings[index])/12);
+    source.playbackRate.value = rate;
+    const duration = Math.min(length,source.buffer.duration/rate);
+    gain.gain.setValueAtTime(level,when);
+    gain.gain.setValueAtTime(level,when+Math.max(.025,duration-.17));
+    gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+    source.connect(gain).connect(take.bus);
+    take.nodes.add(source);
+    source.onended = () => { take.nodes.delete(source);source.disconnect();gain.disconnect(); };
+    source.start(when);source.stop(when+duration);
+  }
+
+  stopZheng() {
+    const take = this.zheng;
+    if (!take) return;
+    this.zheng = null;
+    for (const source of take.nodes) source.stop();
+    take.bus?.disconnect();
   }
 
   act(index) {
@@ -225,7 +287,7 @@ export class StageSound {
 
   mixForVoice(playing) {
     const now = this.ctx.currentTime;
-    ramp(this.music.gain, playing ? (this.key === 'wjiapo' ? 0 : .10) : 1,
+    ramp(this.music.gain, playing ? 0 : 1,
       now, playing ? .17 : .75);
     ramp(this.effects.gain, playing ? .42 : 1, now, playing ? .12 : .40);
   }
@@ -308,7 +370,7 @@ export class StageSound {
     ramp(this.master.gain, sleep || this.muted ? 0 : masterLevel, ctx.currentTime, .035);
     if (sleep || this.muted) this.clearCues();
     if (sleep) {
-      if (document.hidden || this.away) ctx.suspend().catch(() => {});
+      if (document.hidden || this.away || this.key === 'xixiang') ctx.suspend().catch(() => {});
       else this.sleepTimer = setTimeout(() => {
         if (!this.disposed && this.paused) ctx.suspend().catch(() => {});
       }, 55);
@@ -319,6 +381,7 @@ export class StageSound {
   }
 
   dispose() {
+    this.stopZheng();
     this.disposed = true;
     clearTimeout(this.sleepTimer);
     for (const event of ['pointerdown', 'pointerup', 'keydown', 'touchend']) {

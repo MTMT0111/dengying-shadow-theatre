@@ -1,6 +1,12 @@
 import {clamp,line,oval,path,curve,light,glint,cream,gold,ink,jade,red} from './theatre-ink.js';
 
 const bronze='#65442d', brass='#e0bf83', riverWax='#86c6ae', cinnabar='#df8263';
+function calligraphy(c,text,x,y,size,align='center',colour='#fff0c9'){
+  c.save();c.font=size+'px "Theatre Kai", KaiTi, STKaiti, "Songti SC", serif';
+  c.textAlign=align;c.textBaseline='middle';c.lineJoin='round';
+  c.strokeStyle='#33271ddd';c.lineWidth=Math.max(2,size*.11);c.strokeText(text,x,y);
+  c.fillStyle=colour;c.fillText(text,x,y);c.restore();
+}
 
 // A tapered length of dyed silk. Both the full thread and its empty tail remain visible on the set.
 function silk(c,x,y,w,h,fill,lag,tone){
@@ -91,8 +97,49 @@ export function hud(c,b){
   const span=right-left,inset=Math.min(79,span*.075),y=bottom-65;
   const width=Math.min(188,span*.30);
   heroCord(c,b,left+inset,y,width);
+  calligraphy(c,'气血　'+b.hp+' / '+b.maxHp,left+inset+15,y-21,19,'left');
   const boss=b.boss;
-  if(boss)bossCord(c,boss,right-inset-12,y,Math.min(215,span*.32));
+  if(boss){
+    bossCord(c,boss,right-inset-12,y,Math.min(215,span*.32));
+    calligraphy(c,boss.name+'　'+boss.hp+' / '+boss.max,right-inset-10,y-21,19,'right');
+  }
+  if(b.targetText)calligraphy(c,b.targetText,(left+right)/2,y-2,23);
+}
+export function verdict(c,b){
+  const won=b.outcome==='victory',fade=won?1:clamp(b.age*2.1,0,1);
+  c.save();c.globalAlpha*=fade;
+  const wash=c.createRadialGradient(800,286,14,800,286,245);
+  wash.addColorStop(0,won?'#46341caa':'#30271eaf');wash.addColorStop(1,'#30271e00');
+  c.save();c.translate(800,286);c.scale(1,.51);c.translate(-800,-286);
+  c.fillStyle=wash;c.fillRect(552,36,496,500);c.restore();
+  for(const dir of [-1,1]){
+    curve(c,[800+dir*75,267],[800+dir*110,260],[800+dir*125,274],[800+dir*150,264],brass,1.4);
+    glint(c,800+dir*155,264,2.6,brass);
+  }
+  calligraphy(c,won?'得胜':'败阵',800,265,54);
+  const sub=won?(b.fire?'芭蕉息火，山路重开':'金圈归掌，海潮已平'):'点击戏幕或按回车重试';
+  if(won||b.age>=.65)calligraphy(c,sub,800,314,23);
+  c.restore();
+}
+export function drawDeparture(c,b,e){
+  const t=clamp(e.t/e.life,0,1),x=b.screen(e.x),y=e.y;
+  const ease=1-(1-t)*(1-t),travel=e.boss?34:60;
+  b.sprite(c,e.key,x+e.dir*travel*ease,y-22*Math.sin(t*Math.PI)+10*t,e.h,
+    e.face>0,e.dir*(e.boss?.28:.47)*ease,Math.max(0,1-t*t));
+  c.save();c.globalAlpha*=Math.sin(t*Math.PI);
+  const count=e.boss?9:6,cy=y-e.h*.48;
+  for(let i=0;i<count;i++){
+    const angle=Math.PI*2*i/count+(b.fire?.42:.12),radius=14+(e.boss?104:66)*ease;
+    const px=x+Math.cos(angle)*radius,py=cy+Math.sin(angle)*radius*.62-28*t;
+    if(b.fire){
+      c.save();c.translate(px,py);c.rotate(angle+t*1.25);
+      path(c,[[-5,1],[0,-3],[9,-1],[2,3]],i%2?gold:red,brass,.75);c.restore();
+    }else{
+      curve(c,[px-6,py+3],[px-1,py+4],[px+1,py-5],[px+6,py-2],i%2?jade:cream,1.9);
+      oval(c,px+7,py-3,1.2,1.2,brass);
+    }
+  }
+  c.restore();
 }
 export function crest(c,x,y,o,t,fire){
   c.save();c.translate(x,y+Math.sin(t*2.1)*2.6);

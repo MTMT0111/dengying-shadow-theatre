@@ -1,7 +1,7 @@
 import {Stage,floor,horizontal,upKeys,actionKeys,vertical} from './theatre-base.js';
 import {clamp,toward,pt,oval,curve,path,ring,stick,fan,light,glint,cream,gold,jade,red} from './theatre-ink.js';
 import {makeWave,tickFoes} from './battle-foes.js';
-import {hud,crest,foeHealth,warning,projectile,skillInk} from './battle-board.js';
+import {hud,crest,foeHealth,warning,projectile,skillInk,drawDeparture,verdict} from './battle-board.js';
 
 const gateX=1850;
 const directions=[
@@ -16,12 +16,13 @@ export class Battle extends Stage{
   begin(){
     this.fire=this.id==='wukong';this.playerX=this.act?278:347;this.slowCamera=0;this.walkSpeed=this.lift=this.vy=0;
     this.face=1;this.wave=0;this.foes=makeWave(this,0);this.shots=[];this.seals=[];this.particles=[];
-    this.flying=this.spell=this.queue=null;this.open=false;this.wait=this.attack=this.stun=this.dashing=this.wake=0;
+    this.flying=this.spell=this.queue=null;this.open=false;this.wait=this.attack=this.stun=this.dashing=0;
+    this.outcome='active';this.restarting=false;this.impact=0;this.impactDir=0;this.departures=[];
     this.dodgeCD=this.skillCD=0;this.ward=.85;this.crouch=false;this.combo=0;this.chain=0;
-    this.swing??=0;this.maxHp=100;this.hp=this.act?Math.min(this.maxHp,this.hp+29):this.maxHp;this.hpLag=this.hp;
+    this.swing??=0;this.maxHp=100;this.hp=this.act?Math.min(this.maxHp,this.hp+35):this.maxHp;this.hpLag=this.hp;
     this.energy=this.act?Math.min(100,this.energy+18):52;this.cost=this.fire?37:34;
     this.stats??={defeated:0,hits:0,power:0,dodges:0,clean:0,blocks:0,rescues:0,reflections:0,seals:0,shells:0,attacks:0,bossForms:[]};
-    this.lastWalk=0;this.heldTarget=null;this.sweepDir=1;this.checkpoint=this.playerX;
+    this.lastWalk=0;this.heldTarget=null;this.sweepDir=1;
     this.phaseTo(0,'fight',directions[Number(this.fire)][this.act]);this.focusAt();
   }
   alive(){return this.foes.filter(e=>e.hp>0);}
@@ -34,14 +35,13 @@ export class Battle extends Stage{
     this.focus=nearest?pt(nearest.x,nearest.h?nearest.y-nearest.h*.53:nearest.y):pt(gateX,546);
   }
   startCrests(){
-    this.shots=[];this.queue=null;this.heldTarget=null;this.checkpoint=Math.max(this.checkpoint,825);
+    this.shots=[];this.queue=null;this.heldTarget=null;
     const positions=this.act===0?[1015,1298]:[1080,1435];
     this.seals=positions.map((x,i)=>({id:'crest'+i,x,y:i===1?floor-287:floor-137,hp:1,high:i===1,visible:true,clock:i*1.75}));
     this.phaseTo(1,'crests',crestText[Number(this.fire)][this.act]);this.sound('light');this.focusAt();
   }
   spawnNext(){
     this.wave=1;this.shots=[];this.queue=null;this.heldTarget=null;this.foes=makeWave(this,1);
-    this.checkpoint=this.act===2?950:1070;
     const boss=this.foes.find(e=>e.boss);
     if(boss){this.stats.bossForms.push(1);this.energy=Math.min(100,this.energy+20);}
     this.phaseTo(2,'fight',boss?directions[Number(this.fire)][2]:this.fire?'第二阵已到。看地上火线起跳，芭蕉风可将飞焰推回敌阵。':'水纹分开，第二阵从右岸过来。绕出前钳，再将飞圈掷回潮心。');
@@ -69,26 +69,42 @@ export class Battle extends Stage{
     this.sound('light');this.focusAt();
   }
   get boss(){return this.foes.find(e=>e.boss&&e.hp);}
+  get targetText(){
+    if(this.outcome!=='active')return '';
+    if(this.open)return this.fire?'往右收扇':'往右收圈';
+    if(this.phase==='crests'||this.phase==='counter'){
+      const seal=this.seals.find(s=>s.hp);
+      return seal?(seal.high?'跃起':'近身')+(this.fire?'破火印':'套潮眼')+'　'+(2-this.seals.filter(s=>s.hp).length)+'/2':'';
+    }
+    if(this.boss)return this.fire?'降伏赤焰牛王':'降伏震海鼓龟';
+    return (this.fire?'击退山妖':'击退海妖')+'　'+(this.foes.length-this.alive().length)+'/'+this.foes.length;
+  }
+  retry(){
+    if(this.age<.65||this.restarting)return;
+    this.restarting=true;
+    if(this.api.restart){this.api.restart();return;}
+    this.cancel();this.act=0;this.time=this.stride=this.swing=0;this.stats=null;this.start();
+  }
   cancelAction(){this.queue=null;this.heldTarget=null;this.lastWalk=0;}
   edge(code){
-    if(this.wake)return;
+    if(this.outcome==='defeat'){if(actionKeys.includes(code))this.retry();return;}
     if(upKeys.includes(code))this.jump();
     else if(code==='KeyK')this.skill();
     else if(code==='KeyL')this.dodge();
     else if(actionKeys.includes(code)||code==='KeyJ')this.perform();
   }
   jump(){
-    if(this.lift||this.stun||this.wake)return;
+    if(this.lift||this.stun)return;
     this.vy=this.fire?584:654;this.lift=.1;this.sound('wood');
   }
   dodge(){
-    if(this.dodgeCD||this.wake||this.transition)return;
+    if(this.dodgeCD||this.transition)return;
     this.queue=null;this.goal=null;this.stun=0;this.dashing=.30;this.dashDir=this.lastWalk||this.face;
     this.dodgeCD=this.fire?1.34:1.17;this.ward=Math.max(this.ward,.39);
     this.stats.dodges++;this.dodgeReward=false;this.sound('water');
   }
   skill(){
-    if(this.wake||this.skillCD||this.transition||this.open)return;
+    if(this.skillCD||this.transition||this.open)return;
     if(this.energy<this.cost){this.api.hint?.('命中、及时闪身与迎面格挡都能蓄势。');return;}
     this.energy-=this.cost;this.skillCD=this.fire?4.5:4.1;this.stats.power++;this.swing++;
     this.spell={x:this.playerX+(this.fire?88:114)*this.face,y:floor-this.lift-139,dir:this.face,
@@ -97,8 +113,9 @@ export class Battle extends Stage{
     this.sound(this.fire?'water':'light');
   }
   perform(){
-    if(this.stun||this.wake||this.wait||this.transition)return;
+    if(this.stun||this.wait||this.transition)return;
     if(this.open&&Math.abs(this.playerX-gateX)<153){
+      if(this.act===2)this.outcome='victory';
       this.actEnd(this.fire?'火口熄灭，芭蕉扇合在掌中。':'乾坤圈归掌，水道让开。',1.55);return;
     }
     if(!this.fire&&this.flying)return;
@@ -111,9 +128,10 @@ export class Battle extends Stage{
     this.sound(this.fire?'wood':'light');
   }
   down(x,y,button){
-    if(this.wake)return;
+    if(this.outcome==='defeat'){if(!button)this.retry();return;}
     const world=x+this.slowCamera;
     if(button===2){this.heading(world);this.dodge();return;}
+    if(this.drag)this.drag.started=this.time;
     if(this.open&&Math.abs(world-gateX)<158&&y>367&&y<floor+43){
       this.queue={gate:true,x:gateX};this.driveQueue();return;
     }
@@ -126,6 +144,12 @@ export class Battle extends Stage{
     this.go(world);
   }
   moved(x,y,dx,dy){
+    if(this.outcome==='defeat')return;
+    const sideways=x-this.drag.fromX;
+    if(!this.open&&!this.drag.slipped&&Math.abs(sideways)>94&&Math.abs(sideways)>Math.abs(y-this.drag.fromY)*1.7){
+      this.face=Math.sign(sideways);this.lastWalk=this.face;this.queue=this.heldTarget=null;this.drag.slipped=true;this.dodge();return;
+    }
+    if(this.drag.slipped)return;
     if(dy<-14&&this.drag.fromY-y>78&&!this.drag.jumped){this.drag.jumped=true;this.jump();}
     if(!this.queue&&!this.heldTarget&&y>floor-42)this.go(x+this.slowCamera);
   }
@@ -143,7 +167,7 @@ export class Battle extends Stage{
     this.goal=null;this.heading(e.x);
     if(e.high&&!this.lift&&!this.wait){this.jump();return;}
     if(e.high&&this.lift<62)return;
-    if(!this.wait&&!this.stun&&!this.wake&&(this.fire||!this.flying)){
+    if(!this.wait&&!this.stun&&(this.fire||!this.flying)){
       this.perform();this.queue=null;
     }
   }
@@ -178,7 +202,11 @@ export class Battle extends Stage{
         this.sparkAt(e.x,e.y-e.h*.64,gold,.67);this.sound('gong');this.bossCounter(e);
       }
     }
-    if(!e.hp){e.tele=e.run=e.echo=0;e.fade=.55;this.stats.defeated++;this.energy=Math.min(100,this.energy+6);this.sound(e.boss?'gong':'light');}
+    if(!e.hp){
+      e.tele=e.run=e.echo=0;this.stats.defeated++;this.energy=Math.min(100,this.energy+6);
+      this.departures.push({key:e.key,x:e.x,y:e.y,h:e.h,face:e.face,dir:Math.sign(e.x-this.playerX)||this.face,
+        life:e.boss?1.12:.74,t:0,boss:e.boss});this.sound(e.boss?'gong':'light');
+    }
     else this.sound(type==='skill'?'light':'wood');
   }
   hitCrest(s,type,y,tolerance){
@@ -187,7 +215,7 @@ export class Battle extends Stage{
     s.hp=0;this.stats.seals++;this.energy=Math.min(100,this.energy+12);this.sparkAt(s.x,s.y,gold,.62);this.sound('coin');
   }
   hitPlayer(dir,amount){
-    if(this.wake||this.transition)return;
+    if(this.outcome!=='active'||this.transition)return;
     if(this.ward>0){
       if(this.dashing>0&&!this.dodgeReward){
         this.dodgeReward=true;this.stats.clean++;this.energy=Math.min(100,this.energy+15);
@@ -196,13 +224,15 @@ export class Battle extends Stage{
     }
     const brace=this.crouch&&this.face===-dir;
     const loss=brace?Math.max(2,Math.round(amount*.32)):amount;
-    this.hp=Math.max(0,this.hp-loss);this.stats.hits++;this.ward=brace?.65:1.16;this.stun=brace?.05:.23;
+    this.hp=Math.max(0,this.hp-loss);this.stats.hits++;this.ward=brace?.78:1.32;this.stun=brace?.05:.23;
+    this.impact=brace?.23:.46;this.impactDir=dir;
     if(brace){this.stats.blocks++;this.energy=Math.min(100,this.energy+6);}
     this.playerX=clamp(this.playerX+dir*(brace?13:42),165,1980);
     this.sparkAt(this.playerX,floor-this.lift-100,brace?gold:red,.46);this.sound('wood');
     if(!this.hp){
-      this.stats.rescues++;this.wake=1.12;this.queue=this.heldTarget=this.goal=this.flying=this.spell=null;
-      this.walkSpeed=this.vy=this.lift=0;this.hint('灯影暂歇。退回这一阵的落脚处，已破的阵与敌势都会保留。');
+      this.outcome='defeat';this.queue=this.heldTarget=this.flying=this.spell=null;
+      this.walkSpeed=this.vy=this.attack=this.dashing=0;this.shots=[];this.ward=0;
+      this.phaseTo(this.step,'defeat','败阵。点击戏幕或按回车再演此折。');this.sound('gong');
     }
   }
   tickAttack(dt){
@@ -249,16 +279,19 @@ export class Battle extends Stage{
     if(phase>=1)this.spell=null;
   }
   tick(dt,held){
-    this.hpLag=toward(this.hpLag,this.hp,dt*22);this.particles=this.particles.filter(q=>(q.t-=dt)>0);
+    this.hpLag=toward(this.hpLag,this.hp,dt*32);this.particles=this.particles.filter(q=>(q.t-=dt)>0);
+    this.departures=this.departures.filter(e=>(e.t+=dt)<e.life);
+    this.impact=Math.max(0,this.impact-dt);
+    if(this.outcome==='defeat'){this.lift=Math.max(0,this.lift-370*dt);return;}
     this.skillCD=Math.max(0,this.skillCD-dt);this.dodgeCD=Math.max(0,this.dodgeCD-dt);
     this.wait=Math.max(0,this.wait-dt);this.attack=Math.max(0,this.attack-dt);this.chain=Math.max(0,this.chain-dt);
     this.ward=Math.max(0,this.ward-dt);this.stun=Math.max(0,this.stun-dt);this.energy=Math.min(100,this.energy+dt*1.2);
-    if(this.wake){
-      this.wake=Math.max(0,this.wake-dt);
-      if(!this.wake){this.hp=this.hpLag=70;this.energy=Math.max(this.energy,this.cost);this.ward=2.1;this.playerX=this.checkpoint;this.shots=[];this.sound('light');}
-      return;
-    }
     const x=horizontal(held);this.lastWalk=x;
+    if(this.drag&&!this.drag.slipped&&!this.drag.jumped&&!this.drag.cast&&this.time-this.drag.started>.58&&
+      Math.hypot(this.drag.x-this.drag.fromX,this.drag.y-this.drag.fromY)<21&&this.heldTarget&&
+      Math.abs(this.heldTarget.x-this.playerX)<(this.fire?270:350)){
+      this.drag.cast=true;this.skill();
+    }
     if(x){this.queue=null;this.heldTarget=null;}
     this.driveQueue();this.crouch=vertical(held)>0&&!this.lift&&!this.dashing;
     if(this.dashing){
@@ -269,6 +302,7 @@ export class Battle extends Stage{
     if(this.lift){this.lift+=this.vy*dt;this.vy-=1380*dt;if(this.lift<=0)this.vy=this.lift=0;}
     if((held.has('KeyJ')||held.has('Space'))&&!this.open)this.perform();
     tickFoes(this,dt);
+    if(this.outcome==='defeat'){this.shots=[];return;}
     for(const s of this.seals){s.clock+=dt;s.visible=this.phase==='counter'||this.act===0||Math.sin(s.clock*2.3)>-.46;}
     this.tickAttack(dt);
     if(this.phase==='fight'&&!this.alive().length){
@@ -281,10 +315,12 @@ export class Battle extends Stage{
   detail(){
     return {foes:this.foes.map(e=>({id:e.id,key:e.key,name:e.name,screenX:this.screen(e.x),
       centerY:e.y-e.h*.5,hp:e.hp,maxHp:e.max,armour:e.armour,boss:e.boss,form:e.form+1,
-      tell:e.tele>0?e.move:null,charging:e.run>0})),crests:this.seals.map(s=>({id:s.id,x:this.screen(s.x),y:s.y,high:s.high,alive:!!s.hp,open:s.visible})),
+      tell:e.tele>0?e.move:null,windup:e.tele>0?1-e.tele/e.wind:0,charging:e.run>0})),crests:this.seals.map(s=>({id:s.id,x:this.screen(s.x),y:s.y,high:s.high,alive:!!s.hp,open:s.visible})),
       hp:this.hp,maxHp:this.maxHp,energy:this.energy,skillCost:this.cost,skillCooldown:this.skillCD,dodgeCooldown:this.dodgeCD,
       lift:this.lift,facing:this.face,defeated:this.stats.defeated,hits:this.stats.hits,open:this.open,wave:this.wave,
-      bossPhase:this.boss?this.boss.form+1:0,recovering:this.wake>0,combat:{...this.stats,bossForms:[...this.stats.bossForms]}};
+      bossPhase:this.boss?this.boss.form+1:0,outcome:this.outcome,retryReady:this.outcome==='defeat'&&this.age>=.65,
+      targetText:this.targetText,invulnerable:this.ward>0,departing:this.departures.length,
+      combat:{...this.stats,bossForms:[...this.stats.bossForms]}};
   }
   paint(c){
     const gate=this.screen(gateX);
@@ -302,19 +338,23 @@ export class Battle extends Stage{
         crest(c,this.screen(s.x),s.y,s,this.time,this.fire);c.restore();
       }
     }
+    for(const e of this.departures)drawDeparture(c,this,e);
     for(const e of this.foes){
-      if(!e.hp&&!e.fade)continue;
-      const opacity=e.hp?1:e.fade/.55,x=this.screen(e.x)+(e.blink?Math.sin(e.blink*49)*4:0),y=e.y-(1-opacity)*32;
+      if(!e.hp)continue;
+      const x=this.screen(e.x)+(e.blink?Math.sin(e.blink*49)*4:0),y=e.y;
       if(x<-170||x>1790)continue;
       oval(c,x,floor+2,e.h*.23,4,'#47341b28');
-      this.sprite(c,e.key,x,y,e.h,e.face>0,e.tele?-e.face*.1:e.run?e.face*.14:.024*Math.sin(e.clock*2.6),opacity);
-      if(e.hp){foeHealth(c,x,y-e.h-5,e,Math.abs(e.x-this.playerX)<430);warning(c,this,e,x);}
+      this.sprite(c,e.key,x,y,e.h,e.face>0,e.tele?-e.face*.1:e.run?e.face*.14:.024*Math.sin(e.clock*2.6));
+      if(this.outcome==='active'){foeHealth(c,x,y-e.h-5,e,Math.abs(e.x-this.playerX)<430);warning(c,this,e,x);}
     }
     for(const p of this.shots)projectile(c,this,p);
     if(this.dashing)for(let j=1;j<=3;j++)curve(c,[this.screen(this.playerX)-this.dashDir*23,floor-this.lift-70-j*19],
       [this.screen(this.playerX)-this.dashDir*48,floor-this.lift-73-j*19],[this.screen(this.playerX)-this.dashDir*83,floor-this.lift-60-j*19],
       [this.screen(this.playerX)-this.dashDir*(82+j*12),floor-this.lift-59-j*19],j===1?cream:gold,2);
-    const hand=this.player(c,{front:this.hand(),height:this.crouch?267:334,alpha:this.wake?.44:1,lean:this.dashing?12*this.dashDir:this.walkSpeed*.013});
+    const fallen=this.outcome==='defeat'?Math.min(1,this.age*2.2):0;
+    const lean=fallen?-17*this.face*fallen:this.dashing?12*this.dashDir:this.walkSpeed*.013+this.impactDir*this.impact*25;
+    const hand=this.player(c,{front:this.hand(),height:(this.crouch?267:334)-fallen*53,
+      alpha:fallen?1-fallen*.29:this.ward>.1&&this.stats.hits&&Math.sin(this.time*18)<0?.66:1,lean});
     if(this.fire){
       if(this.spell||this.open&&this.transition)fan(c,hand.x,hand.y,this.face,.90);
       else stick(c,hand,this.face,this.attack?(this.combo%2?.82-1.59*(1-this.attack/.41):-.8+1.61*(1-this.attack/.41)):-.92);
@@ -325,5 +365,6 @@ export class Battle extends Stage{
     for(const q of this.particles){const t=1-q.t/q.life;for(let i=0;i<4;i++)glint(c,this.screen(q.x)+Math.cos(i*Math.PI/2)*36*t,q.y+Math.sin(i*Math.PI/2)*28*t,2+4*(1-t),q.tone);}
     if(this.ward>.04&&this.stats.hits&&Math.sin(this.time*20)>-.35)light(c,this.screen(this.playerX),floor-this.lift-135,43,this.time*3,cream);
     hud(c,this);
+    if(this.outcome!=='active')verdict(c,this);
   }
 }

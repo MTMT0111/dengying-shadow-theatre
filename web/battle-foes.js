@@ -19,7 +19,7 @@ export function makeWave(b,wave){
     const max=boss?(b.fire?144:141):hp+(b.act>0?4:0);
     return {id:`${b.act}-${wave}-${i}`,key,name:boss?(b.fire?'赤焰牛王':'震海鼓龟'):common,
       kind,boss,max,hp:max,lag:max,form:0,face:-1,x:home,y:floor,home,h:boss?315:height,
-      clock:i*.57,rest:1.1+i*.22,tele:0,wind:0,run:0,reel:0,blink:0,fade:0,
+      clock:i*.57,rest:1.1+i*.22,tele:0,wind:0,run:0,reel:0,blink:0,
       cycle:0,armour:kind===2?2:0,move:'',marks:[],tags:new Set(),echo:0};
   });
 }
@@ -67,8 +67,9 @@ function launch(b,e){
 }
 export function tickFoes(b,dt){
   for(const e of b.foes){
+    if(b.outcome!=='active')return;
     e.clock+=dt;e.blink=Math.max(0,e.blink-dt);e.lag=toward(e.lag,e.hp,dt*28);
-    if(!e.hp){e.fade=Math.max(0,e.fade-dt);continue;}
+    if(!e.hp)continue;
     const high=b.fire&&e.kind===0;
     e.y=floor-(high?62+25*Math.sin(e.clock*2.12):3*Math.abs(Math.sin(e.clock*3)));
     if(e.echo>0){
@@ -110,6 +111,7 @@ export function tickFoes(b,dt){
     }
   }
   b.shots=b.shots.filter(p=>{
+    if(b.outcome!=='active')return false;
     if(p.life<=0)return false;
     p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
     if(p.type==='fall'&&p.y>=floor-7){

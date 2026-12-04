@@ -165,7 +165,7 @@ function chop(ctx,x,y,char,stamped) {
   ctx.fillStyle=stamped?'#a14130':'#5a4733';ctx.fillRect(-9,-9,18,18);
   ctx.strokeStyle=stamped?'#f2c095':'#a58b61';ctx.lineWidth=.9;ctx.strokeRect(-7.8,-7.8,15.6,15.6);
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=stamped?'#ffe7b2':'#c3ab7c';
-  ctx.font='bold 13px KaiTi, STKaiti, serif';ctx.fillText(char,0,.8);ctx.restore();
+  ctx.font='bold 13px "Theatre Kai", KaiTi, STKaiti, serif';ctx.fillText(char,0,.8);ctx.restore();
 }
 function sign(ctx, i, time, active, stamped) {
   const d=doors[i], w=d.width, h=31, left=-w/2;
@@ -177,8 +177,14 @@ function sign(ctx, i, time, active, stamped) {
   ctx.fillStyle=active?'#573724':'rgba(54,45,36,.9)';ctx.fill();
   ctx.strokeStyle=active?'#ffd792':'#b79664';ctx.lineWidth=active?1.8:1.2;ctx.stroke();
   ctx.fillStyle=active?'#ffebb2':'#f4e0ba';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='600 21px KaiTi, STKaiti, SimSun, serif';ctx.fillText(d.name,0,1);
-  lamp(ctx,left+13,0,active?1.12:.91,time,active);
+  ctx.font='600 21px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';ctx.fillText(d.name,0,1);
+  lamp(ctx,left+13,0,active||stamped?1.12:.91,time,active||stamped);
+  if(stamped){
+    ctx.fillStyle='#8d3f2f';ctx.fillRect(-43,20,86,26);
+    ctx.strokeStyle='#d4b17a';ctx.lineWidth=1;ctx.strokeRect(-40,23,80,20);
+    ctx.font='19px "Theatre Kai", KaiTi, STKaiti, serif';
+    ctx.fillStyle='#fff0c9';ctx.fillText('已通关',0,33);
+  }
   chop(ctx,-left-14,0,d.chop,stamped);
   ctx.restore();
 }
@@ -313,6 +319,13 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
       paintRoads(roadLayer.getContext('2d'));
     }
     ctx.drawImage(roadLayer,0,0);
+    for(const d of doors){
+      if(!completed.has(d.key))continue;
+      const glow=ctx.createRadialGradient(d.cx,d.cy,12,d.cx,d.cy,d.rx*.8);
+      glow.addColorStop(0,'rgba(255,222,129,.25)');
+      glow.addColorStop(1,'rgba(255,208,115,0)');
+      ctx.fillStyle=glow;ctx.fillRect(d.cx-d.rx,d.cy-d.rx,d.rx*2,d.rx*2);
+    }
     const mark=target||roadHover;
     if(mark){
       const t=(Math.sin(time*3)+1)*.5;

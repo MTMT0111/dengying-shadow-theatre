@@ -1,8 +1,9 @@
+@font-face{font-family:"Theatre Kai";src:url("./assets/fonts/theatre-kai.woff") format("woff");font-weight:400;font-style:normal;font-display:swap}
 :root{color-scheme:dark;background:#30241c}
 *{box-sizing:border-box}
 html,body,#stage{width:100%;height:100%;margin:0;overflow:hidden}
-#stage{position:relative;isolation:isolate;user-select:none;background:#30241c}
-#screen{display:block;width:100%;height:100%;outline:none;touch-action:none}
+#stage{position:relative;isolation:isolate;user-select:none;background:radial-gradient(ellipse at center,#38291e,#1c1511 85%)}
+#screen{position:absolute;inset:0;margin:auto;display:block;width:min(100vw,177.777778vh);height:min(100vh,56.25vw);outline:none;touch-action:none}
 [hidden]{display:none!important}
 #loading,#rest{position:absolute;inset:0;display:grid;place-content:center;justify-items:center}
 #loading{background:#33271db5;gap:10px}
