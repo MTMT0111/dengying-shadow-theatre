@@ -16,6 +16,9 @@ const cues = {
   light: {gain: .32, interval: .23, group: 'action', length: .58},
   water: {gain: .33, interval: .32, group: 'action', length: .68},
   coin: {gain: .36, interval: .30, group: 'action', length: .54},
+  hurt: {file: 'wood', rate: .64, gain: .39, interval: .20, group: 'impact'},
+  guard: {file: 'light', rate: 1.6, gain: .38, interval: .20, group: 'impact', length: .21},
+  'armour-break': {file: 'gong', rate: 1.5, gain: .38, interval: .32, group: 'impact', length: .44},
   gong: {gain: .37, interval: .70, group: 'transition', length: 1.05},
   finish: {gain: .43, interval: .70, group: 'transition', length: 1.9},
   qin0: {gain: .64, interval: .09, group: 'qin'},
@@ -23,7 +26,8 @@ const cues = {
   qin2: {gain: .64, interval: .09, group: 'qin'},
   qin3: {gain: .52, interval: .09, group: 'qin'},
 };
-const cueLimits = {action: 2, transition: 1, qin: 2};
+const cueFiles = new Set(Object.entries(cues).map(([name, cue]) => cue.file ?? name));
+const cueLimits = {action: 2, impact: 2, transition: 1, qin: 2};
 const masterLevel = .82;
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const fileURL = name => new URL('./assets/audio/' + name + '.mp3', import.meta.url);
@@ -110,7 +114,7 @@ export class StageSound {
       this.startPlayback();
       if (!this.warming) {
         this.warming = true;
-        for (const id of Object.keys(cues)) this.buffer(id).catch(() => {});
+        for (const file of cueFiles) this.buffer(file).catch(() => {});
       }
       return true;
     }, () => false);
@@ -146,7 +150,7 @@ export class StageSound {
       this.leaveBed();
       const keep = ['map', beds[key].file || key, key + '-voice'];
       for (const name of this.cache.keys()) {
-        if (!has(cues, name) && !keep.includes(name)) this.cache.delete(name);
+        if (!cueFiles.has(name) && !keep.includes(name)) this.cache.delete(name);
       }
     }
     this.startPlayback();
@@ -315,17 +319,18 @@ export class StageSound {
     this.mixForVoice(false);
   }
 
-  oneShot(buffer, level, destination, start, length = buffer.duration) {
+  oneShot(buffer, level, destination, start, length = buffer.duration, rate = 1) {
     const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     source.buffer = buffer;
+    source.playbackRate.value = rate;
     gain.gain.value = level;
-    if (length < buffer.duration) {
+    if (length < buffer.duration / rate) {
       gain.gain.setValueAtTime(level, start + length - .12);
       gain.gain.linearRampToValueAtTime(0, start + length);
     }
     source.connect(gain).connect(destination);
     source.onended = () => { source.disconnect(); gain.disconnect(); };
-    source.start(start, 0, length);
+    source.start(start, 0, length * rate);
     return {source, gain};
   }
 
@@ -355,13 +360,15 @@ export class StageSound {
     const cue = cues[name], epoch = this.hitEpoch, requested = performance.now();
     if (requested - (this.lastCue.get(name) ?? -Infinity) < cue.interval * 1000) return;
     this.lastCue.set(name, requested);
-    this.buffer(name).then(buffer => {
+    this.buffer(cue.file ?? name).then(buffer => {
       if (this.hitEpoch !== epoch || !this.canPlay() || this.muted || performance.now() - requested > 450) return;
       const playing = [...this.fx].filter(item => !item.stopping && item.group === cue.group);
       if (playing.length >= cueLimits[cue.group]) this.retire(playing[0], .04);
       const now = this.ctx.currentTime;
-      const length = Math.min(buffer.duration, cue.length ?? buffer.duration);
-      const item = this.oneShot(buffer, cue.gain, this.effects, now, length);
+      const rate = cue.rate ?? 1;
+      const natural = buffer.duration / rate;
+      const length = Math.min(natural, cue.length ?? natural);
+      const item = this.oneShot(buffer, cue.gain, this.effects, now, length, rate);
       item.group = cue.group;
       this.trackCue(item);
       if (cue.group === 'qin') {

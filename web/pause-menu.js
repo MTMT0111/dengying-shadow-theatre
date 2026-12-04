@@ -1,7 +1,7 @@
 /** The host pauses time and sound before opening this keyboard-accessible paper menu. */
-export function createPauseMenu({root,names,completed,resume,leave,enter,restart,settings}) {
+export function createPauseMenu({root,names,completed,checkpoint,resume,leave,enter,restart,settings}) {
   const title=root.querySelector('h2'), note=root.querySelector('p'), actions=root.querySelector('.pause-actions');
-  let scene='map',view='main',pending=null,origin='main';
+  let scene='map',view='main',pending=null,origin='main',direct=false;
   function button(label,action,{quiet=false,disabled=false}={}){
     const b=document.createElement('button');
     b.type='button';b.textContent=label;b.disabled=disabled;
@@ -27,20 +27,24 @@ export function createPauseMenu({root,names,completed,resume,leave,enter,restart
     focusFirst();
   }
   function chooseScene(){
-    pending=null;prepare('switch','选一折');
+    pending=null;prepare('switch','选一折','已点亮 '+completed.size+'/'+Object.keys(names).length);
     for(const [key,name] of Object.entries(names)){
-      const b=button(name,()=>confirm(key),{disabled:key===scene});
-      if(completed.has(key)){
-        const mark=document.createElement('small');mark.textContent='已通关';b.append(mark);
+      const b=button(name,()=>direct?enter(key):confirm(key),{disabled:key===scene});
+      const marks=[completed.has(key)?'已通关':'',checkpoint(key)?'可续演':''].filter(Boolean);
+      if(marks.length){
+        const mark=document.createElement('small');mark.textContent=marks.join(' · ');b.append(mark);
       }
       if(key===scene)b.setAttribute('aria-label',name+'，当前戏目');
     }
-    button('返回',main,{quiet:true});focusFirst();
+    button('返回',direct?resume:main,{quiet:true});focusFirst();
   }
   function confirm(target){
     origin=view==='switch'?'switch':'main';pending=target;
     const heading=target==='map'?'离场回图？':target==='restart'?'从头重演？':'转去'+names[target]+'？';
-    prepare('confirm',heading,scene==='map'?'随你入戏。':'本折下次从头再演，已通关戏印保留。');
+    const message=target==='restart'?'本折将从头开演，已通关戏印保留。':
+      scene==='map'?'随你入戏。':
+      checkpoint(scene)?'本折下次从已保存的幕次续演。':'本折下次从头再演，已通关戏印保留。';
+    prepare('confirm',heading,message);
     button('再想想',()=>origin==='switch'?chooseScene():main());
     button(target==='map'?'回到戏图':target==='restart'?'重演':'入戏',()=>{
       const next=pending;
@@ -48,14 +52,14 @@ export function createPauseMenu({root,names,completed,resume,leave,enter,restart
       if(next==='map')leave();else if(next==='restart')restart();else enter(next);
     });focusFirst();
   }
-  function open(key){scene=key;root.hidden=false;main();}
-  function close(){root.hidden=true;pending=null;view='main';}
+  function open(key,select=false){scene=key;direct=select;root.hidden=false;if(select)chooseScene();else main();}
+  function close(){root.hidden=true;pending=null;view='main';direct=false;}
   function exit(){if(scene==='map'){main();return;}confirm('map');}
   function key(event){
     const code=event.code;
     if(code==='Escape'){
       event.preventDefault();if(event.repeat)return;
-      if(view==='main')resume();else if(view==='confirm'&&origin==='switch')chooseScene();else main();return;
+      if(view==='main'||direct)resume();else if(view==='confirm'&&origin==='switch')chooseScene();else main();return;
     }
     if(code==='KeyR'&&scene!=='map'){
       event.preventDefault();if(!event.repeat)confirm('restart');return;

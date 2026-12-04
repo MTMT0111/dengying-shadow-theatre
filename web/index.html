@@ -18,12 +18,33 @@
     <div id="loadInk" aria-hidden="true"></div><progress id="loadBar" max="1" value="0"></progress>
     <button id="retry" hidden>重新展开</button>
   </div>
+  <section id="mapActions" class="map-actions" aria-label="山水戏图" hidden>
+    <p id="mapIntro" class="map-intro">点戏台入戏，左右拖动看其他戏台</p>
+    <div class="map-buttons">
+      <button id="startFirst" type="button">从借火渡开演</button>
+      <button id="selectPlay" type="button" aria-haspopup="dialog" aria-controls="rest">选戏</button>
+      <span id="sealCount"></span>
+    </div>
+  </section>
   <div class="stage-actions" id="stageActions" hidden>
     <button id="mute" type="button" aria-pressed="false" aria-keyshortcuts="M" title="静音 · M">静音</button>
     <button id="soundSettings" type="button" aria-haspopup="dialog" aria-controls="audioDialog" aria-keyshortcuts="O" title="声音设置 · O">声音设置</button>
     <button id="menuToggle" type="button" aria-label="暂停菜单" aria-haspopup="dialog" aria-expanded="false" title="暂停 · Esc / P">歇场</button>
   </div>
   <p id="touchObjective" class="touch-objective" hidden></p>
+  <div id="mobilePanel" class="mobile-panel" role="group" aria-label="戏台操作" hidden>
+    <div class="mobile-copy">
+      <p class="mobile-title"></p>
+      <p class="mobile-quote"></p>
+      <p class="mobile-source"></p>
+      <p class="mobile-text"></p>
+      <p class="mobile-hint"></p>
+    </div>
+    <div class="mobile-input">
+      <div class="mobile-score" aria-hidden="true" hidden></div>
+      <div class="mobile-buttons"></div>
+    </div>
+  </div>
   <div id="touchControls" class="touch-controls" role="group" aria-label="触屏操纵" hidden>
     <div>
       <button type="button" data-code="ArrowLeft" aria-label="向左">‹</button>
@@ -36,6 +57,16 @@
       <button type="button" data-code="KeyK" data-for="battle" aria-label="使出招式">招</button>
       <button type="button" data-code="KeyL" data-for="battle" aria-label="闪身">闪</button>
     </div>
+  </div>
+  <div id="curtainCall" class="curtain-call" hidden>
+    <section class="curtain-paper" aria-labelledby="curtainTitle">
+      <h2 id="curtainTitle" tabindex="-1"></h2>
+      <p id="curtainProgress"></p>
+      <div class="curtain-buttons">
+        <button id="nextPlay" type="button">下一折</button>
+        <button id="returnMap" type="button">回戏图</button>
+      </div>
+    </section>
   </div>
   <div id="rest" hidden>
     <section class="pause-paper" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">

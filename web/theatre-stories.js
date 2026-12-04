@@ -44,6 +44,54 @@ const itemHeight = {
 const read = (line, flags) => (typeof line === 'function' ? line(flags) : line);
 const characterCount = (s) => [...s].length;
 const textLength = (card) => characterCount(card.quote || '') + characterCount(card.text);
+const checkpointItems = { liangzhu: [[], ['诗卷']], wjiapo: [['旧家书'], ['旧家书']], baishe: [[], []] };
+const checkpointVersion = 1;
+const archiveLimit = 128;
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
+const isLine = (value) => typeof value === 'string' && value.length <= 160;
+function restoreCheckpoint(key, data) {
+  if (!isRecord(data) || data.version !== checkpointVersion || data.key !== key) return null;
+  const { act, flags, log, poetry, mistakes, barrierMisses, passed, inventory, actions } = data;
+  if (act !== 1 && act !== 2) return null;
+  const allowedFlags = new Map();
+  for (const script of libretti[key].slice(0, act)) {
+    for (const node of Object.values(script)) {
+      for (const option of node.options ?? []) {
+        for (const [name, value] of Object.entries(option.set ?? {})) {
+          if (!allowedFlags.has(name)) allowedFlags.set(name, []);
+          allowedFlags.get(name).push(value);
+        }
+      }
+    }
+  }
+  if (!isRecord(flags) || Object.keys(flags).length !== allowedFlags.size) return null;
+  for (const [name, values] of allowedFlags) if (!values.includes(flags[name])) return null;
+
+  const expectedItems = checkpointItems[key][act - 1];
+  if (!Array.isArray(inventory) || inventory.length !== expectedItems.length ||
+      !expectedItems.every((item) => inventory.includes(item))) return null;
+  if (!Array.isArray(poetry) || poetry.length > poems.length ||
+      !poetry.every((index) => Number.isInteger(index) && Object.hasOwn(poems, index))) return null;
+  if (![mistakes, barrierMisses, passed].every(isCount) || passed > doors.length) return null;
+  if (!Array.isArray(actions) || actions.length > archiveLimit || !actions.every(isLine)) return null;
+  if (!Array.isArray(log) || log.length > archiveLimit || !log.every((entry) =>
+    isRecord(entry) && isLine(entry.who) && isLine(entry.text) &&
+    (entry.quote === undefined || isLine(entry.quote)) && (entry.source === undefined || isLine(entry.source))))
+    return null;
+
+  return {
+    act,
+    flags: { ...flags },
+    log: log.map(({ who, text, quote, source, vertical }) => ({ who, text, quote, source, vertical: vertical === true, options: [] })),
+    poetry: [...poetry],
+    mistakes,
+    barrierMisses,
+    passed,
+    inventory: new Set(inventory),
+    actions: [...actions]
+  };
+}
 function passages(text, limit) {
   const sentences = text.match(/[^，。！？；、…]+[，。！？；、…]*|[，。！？；、…]+/gu) || [text];
   const result = [];
@@ -136,7 +184,13 @@ function smallProp(c, kind, x, y, t) {
   }
 }
 export class Story extends Stage {
-  begin() {
+  start() {
+    const checkpoint = restoreCheckpoint(this.id, this.api.resumeCheckpoint);
+    if (checkpoint) Object.assign(this, checkpoint);
+    this.api.act?.(this.act);
+    this.begin(Boolean(checkpoint));
+  }
+  begin(resuming = false) {
     this.flags ??= {};
     this.log ??= [];
     this.poetry ??= [];
@@ -164,6 +218,22 @@ export class Story extends Stage {
     this.toastLife = 0;
     this.inputStyle ??= 'keyboard';
     this.goto('start');
+    if (this.act > 0 && !resuming) this.saveCheckpoint();
+  }
+  saveCheckpoint() {
+    this.api.saveCheckpoint?.({
+      version: checkpointVersion,
+      key: this.id,
+      act: this.act,
+      flags: { ...this.flags },
+      log: this.log.slice(-archiveLimit).map(({ who, text, quote, source, vertical }) => ({ who, text, quote, source, vertical })),
+      poetry: [...this.poetry],
+      mistakes: this.mistakes,
+      barrierMisses: this.barrierMisses,
+      passed: this.passed,
+      inventory: [...this.inventory],
+      actions: [...this.actions]
+    });
   }
   get scene() {
     return libretti[this.id][this.act];
@@ -419,6 +489,29 @@ export class Story extends Stage {
     this.note('回到' + (this.anchor.prop === 'mate' ? '同伴' : '刚才的位置') + '，继续交谈');
     this.focusTarget();
   }
+  mobilePanel() {
+    if (this.mode !== 'dialogue' || this.transition || this.done) return null;
+    const { who, text, quote, source, options } = this.card();
+    const buttons = this.logOffset
+      ? [{ id: 'resume', label: '回到当前' }]
+      : options.length > 1
+        ? options.map((label, index) => ({ id: 'option:' + index, label }))
+        : [{ id: 'next', label: options[0] ?? '继续' }];
+    if (this.log.length > this.logOffset) buttons.push({ id: 'previous', label: '上句' });
+    if (!this.logOffset) buttons.push({ id: 'leave', label: '暂离' });
+    return { kind: 'dialogue', speaker: who, text, quote, source, buttons };
+  }
+  mobileAction(id) {
+    if (!this.mobilePanel()?.buttons.some((button) => button.id === id)) return;
+    this.inputStyle = 'pointer';
+    if (id === 'previous') this.previous();
+    else if (id === 'resume') this.logOffset = 0;
+    else if (id === 'leave') this.leave();
+    else {
+      this.ink = textLength(this.card());
+      this.next(id === 'next' ? 0 : Number(id.slice('option:'.length)));
+    }
+  }
   edge(code) {
     this.inputStyle = 'keyboard';
     if (this.mode === 'explore') {
@@ -625,6 +718,11 @@ export class Story extends Stage {
       drawTask(c, this.id, this.task);
       const y = this.focus.y - (a.prop === 'mate' || a.prop === 'monk' ? 156 : 55);
       cueAt(c, this.screen(a.x), y, this.suspended ? '续谈' : a.verb, this.canAct, t, this.inputStyle);
+      return;
+    }
+    if (this.api.isPortraitUI?.()) {
+      this.boxes = [];
+      this.bounds = null;
       return;
     }
     const ca = this.card(),

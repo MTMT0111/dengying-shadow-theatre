@@ -156,6 +156,7 @@ async function run(browser, variant) {
         await respond(pointer);await page.waitForFunction(()=>dengyingState().replyIndex===2);
         await respond(pointer);await shot('reply');
         await respond(pointer);await page.waitForFunction(() => dengyingState().seals.includes('xixiang'));
+        await page.getByRole('button',{name:'回戏图',exact:true}).click();
         await page.waitForFunction(()=>dengyingState().mode==='map',undefined,{timeout:10000});
         assert((await state()).seals.includes('xixiang'));
         break;

@@ -19,6 +19,9 @@ const notes=measures.flatMap((bar,m)=>bar.map(([offset,degree])=>{
   return {time:leadIn+(m*4+offset)*beat,lane,pitch:natural[lane]+12*Math.floor((degree-1)/5)};
 }));
 const duration=leadIn+measures.length*4*beat+1.22;
+const practiceDuration=10;
+const practiceNotes=[[4,0],[5.5,1],[6,2],[8,3],[9,2],[10,1],[12,3],[13,4]]
+  .map(([at,lane])=>({time:at*beat,lane,pitch:natural[lane]}));
 const leftHand=[];
 function back(at,pitch,gain,length){leftHand.push({time:at*beat,pitch,gain,length:length*beat});}
 [[0,50],[1,57],[1.5,62],[2.5,64],[3.25,69]].forEach(([at,p],i)=>back(at,p,.34-.024*i,1.85));
@@ -32,6 +35,11 @@ measures.forEach((bar,m)=>{
   if(m===7||m===15)for(let i=0;i<4;i++)back(start+2.70+i*.16,natural[i],.13+i*.018,.85);
   if(m===23){back(start+.055,57,.28,2.95);back(start+.12,62,.23,3.4);}
 });
+const programs={
+  play:{notes,duration,plan:leftHand},
+  listen:{notes,duration,plan:leftHand.concat(notes.map(n=>({time:n.time,pitch:n.pitch,gain:.64,length:2.1})))},
+  practice:{notes:practiceNotes,duration:practiceDuration,plan:leftHand.filter(n=>n.time+n.length<=practiceDuration)},
+};
 const silk=['#f4cc77','#8bd4b5','#e8a484','#a6c7ed','#ecadc4'];
 const tonic=['宫','商','角','徵','羽'];
 const board={x:246,y:712,w:1108,h:161}, laneLeft=320, laneWidth=192;
@@ -40,8 +48,10 @@ const seatX=636,partnerX=1105,floorY=697;
 const openings={x:658,y:553},meeting={x:partnerX-75,y:577};
 const approachHint={x:openings.x-84,y:480,w:168,h:41};
 const meetingHint={x:meeting.x-84,y:meeting.y+52,w:168,h:41};
-const choices={ready:[{x:125,y:174,w:143,h:45},{x:280,y:174,w:143,h:45}],
+const choices={ready:[{x:125,y:174,w:143,h:45},{x:280,y:174,w:143,h:45},{x:435,y:174,w:143,h:45}],
   result:[{x:125,y:214,w:143,h:45},{x:280,y:214,w:164,h:45}],stop:{x:1280,y:85,w:195,h:43}};
+const openingModes=['play','listen','practice'];
+const openingLabels=['开弦','听全曲','短练习'];
 const words=[
   {who:'崔莺莺',text:'方才隔着花墙，最后那一声，怎么收得这样轻？'},
   {who:'张生',text:'怕惊动了听曲的人。姑娘若肯再听，这页谱便留给你。'},
@@ -50,6 +60,8 @@ const words=[
 const timing=[{perfect:.095,good:.165,limit:.26},{perfect:.084,good:.15,limit:.23},{perfect:.075,good:.145,limit:.205}];
 const sectionAt=time=>clamp(Math.floor((time-leadIn)/(32*beat)),0,2);
 const difficultyAt=time=>time<leadIn+12*4*beat?0:time<leadIn+18*4*beat?1:2;
+const horizonAt=time=>[2.8,2.4,2.05][difficultyAt(time)];
+const rhythmInstructions='音符抵达雁柱时，按 1–5 或点弦。';
 const parchment='#f2dfb4', dark='#38271f', burgundy='#833b33';
 const keyLane=new Map(['KeyA','KeyS','KeyD','KeyJ','KeyK'].map((key,i)=>[key,i]));
 function text(c,value,x,y,size,color=parchment,align='left'){
@@ -87,25 +99,32 @@ export class Chamber extends Stage{
     this.reset();this.phase='approach';this.playerX=262;this.face=1;this.replyIndex=0;this.history=false;
     this.replyCount=0;this.replyShown=0;this.goal=null;
   }
-  reset(){
+  reset(kind='play'){
     this.api.music?.stopZheng();this.playerX=seatX;this.lift=710-floorY;this.take=null;this.phase='ready';this.at=0;this.act=0;
+    this.kind=kind;this.program=programs[kind];
     this.goal=null;this.walkSpeed=0;this.face=1;this.slowCamera=0;
     this.menuChoice=0;this.api.act?.(0);
-    this.cursor=0;this.scored=notes.map(()=>null);this.combo=0;this.best=0;
+    this.cursor=0;this.scored=this.program.notes.map(()=>null);this.combo=0;this.best=0;
     this.perfect=0;this.good=0;this.close=0;this.missed=0;this.extra=0;this.flash=null;
-    this.pulses=[-100,-100,-100,-100,-100];this.demo=false;this.done=false;
+    this.pulses=[-100,-100,-100,-100,-100];this.done=false;this.passed=false;
   }
-  async perform(demo=false){
+  get demo(){return this.kind==='listen';}
+  get playing(){return this.phase==='play'||this.phase==='practice'||this.phase==='listen';}
+  get striking(){return this.phase==='play'||this.phase==='practice';}
+  get notice(){return this.flash&&this.at-this.flash.at<.83?this.flash:null;}
+  async perform(kind='play'){
     if(this.phase==='loading')return;
-    this.reset();this.demo=demo;this.phase='loading';
+    this.reset(kind);this.phase='loading';
     const serial=this.serial=(this.serial||0)+1;
-    const plan=demo?leftHand.concat(notes.map(n=>({time:n.time,pitch:n.pitch,gain:.64,length:2.1}))):leftHand;
     try{
-      const take=await this.api.music.startZheng(plan);
+      const take=await this.api.music.startZheng(this.program.plan);
       if(!take||serial!==this.serial)return;
-      this.take=take;this.phase=demo?'listen':'play';this.api.act?.(0);
+      this.take=take;this.phase=kind;this.api.act?.(0);
     }catch{
-      if(serial===this.serial)this.phase='audioError';
+      if(serial===this.serial){
+        this.menuChoice=openingModes.indexOf(kind);
+        this.phase='audioError';
+      }
     }
   }
   accuracy(){
@@ -113,11 +132,12 @@ export class Chamber extends Stage{
     return played?(this.perfect+.78*this.good+.45*this.close)/played:0;
   }
   judge(i,dt){
-    const n=notes[i],a=Math.abs(dt),win=timing[difficultyAt(n.time)],grade=a<=win.perfect?'perfect':a<=win.good?'good':'close';
+    const n=this.program.notes[i],a=Math.abs(dt),win=timing[difficultyAt(n.time)],grade=a<=win.perfect?'perfect':a<=win.good?'good':'close';
     this[grade]++;this.combo++;this.best=Math.max(this.best,this.combo);
     this.scored[i]=grade;this.flash={at:this.at,label:grade==='perfect'?'合弦':dt<0?'稍早':'稍迟',ms:Math.round(dt*1000),lane:n.lane};
   }
   expire(){
+    const {notes}=this.program;
     while(this.cursor<notes.length){
       if(this.scored[this.cursor]){this.cursor++;continue;}
       const n=notes[this.cursor];
@@ -127,7 +147,8 @@ export class Chamber extends Stage{
     }
   }
   strike(lane){
-    if(this.phase!=='play'||lane<0||lane>4)return;
+    if(!this.striking||lane<0||lane>4)return;
+    const {notes}=this.program;
     this.at=this.take.position();this.expire();
     let candidate=-1,distance=Infinity;
     for(let i=this.cursor;i<notes.length&&notes[i].time<=this.at+timing[0].limit;i++){
@@ -137,11 +158,30 @@ export class Chamber extends Stage{
     const pitch=candidate<0?natural[lane]:notes[candidate].pitch;
     this.take.strike(pitch,candidate<0?.39:.68);this.pulses[lane]=this.at;
     if(candidate>=0){this.judge(candidate,this.at-notes[candidate].time);this.expire();}
-    else{this.extra++;this.combo=0;this.flash={at:this.at,label:'空弦',lane};}
+    else{
+      this.extra++;this.combo=0;
+      this.flash=this.phase==='practice'?this.practiceFeedback(lane):{at:this.at,label:'空弦',lane};
+    }
+  }
+  practiceFeedback(lane){
+    const {notes}=this.program;
+    const previous=this.scored[this.cursor-1]==='miss'?notes[this.cursor-1]:null;
+    let target=notes[this.cursor];
+    if(previous&&this.at-previous.time<=.55&&(!target||target.lane!==lane&&
+      (previous.lane===lane||this.at-previous.time<target.time-this.at)))target=previous;
+    if(!target)return {at:this.at,label:'空弦',lane};
+    const dt=this.at-target.time;
+    if(lane!==target.lane){
+      const label=Math.abs(dt)<=.55?'错弦，试试'+tonic[target.lane]+'弦':'空弦';
+      return {at:this.at,label,lane};
+    }
+    return {at:this.at,label:dt<0?'稍早':'稍迟',ms:Math.round(dt*1000),lane};
   }
   conclude(){
     if(this.phase==='listen'){this.reset();return;}
-    this.expire();this.phase='result';this.passed=this.accuracy()>=.65;this.menuChoice=this.passed?1:0;
+    this.expire();
+    if(this.phase==='practice'){this.phase='practiceResult';this.menuChoice=0;return;}
+    this.phase='result';this.passed=this.accuracy()>=.65;this.menuChoice=this.passed?1:0;
   }
   get near(){return Math.abs(this.playerX-(this.phase==='approach'?seatX:meeting.x))<90;}
   get task(){return this.phase==='approach'?'走到花墙前的筝案':'到窗前听莺莺回话';}
@@ -151,9 +191,9 @@ export class Chamber extends Stage{
     if(this.phase==='approach'){this.reset();return;}
     this.phase='reply';this.replyIndex=0;this.replyCount=1;this.replyShown=0;this.history=false;
   }
-  turnPage(){
+  turnPage(showFull=false){
     const size=Array.from(words[this.replyIndex].text).length;
-    if(this.replyShown<size){this.replyShown=size;return;}
+    if(!showFull&&this.replyShown<size){this.replyShown=size;return;}
     if(this.history){this.replyIndex=this.replyCount-1;this.replyShown=words[this.replyIndex].text.length;this.history=false;return;}
     if(this.replyIndex<words.length-1){this.replyIndex++;this.replyCount++;this.replyShown=0;return;}
     this.done=true;this.api.finish?.();
@@ -161,10 +201,15 @@ export class Chamber extends Stage{
   previousPage(){
     if(this.replyIndex>0){this.replyIndex--;this.replyShown=words[this.replyIndex].text.length;this.history=true;}
   }
+  get opening(){return this.phase==='ready'||this.phase==='audioError';}
   confirm(){
-    if(this.phase==='ready'||this.phase==='audioError')void this.perform();
+    if(this.opening)void this.perform(openingModes[this.menuChoice]);
+    else if(this.phase==='practiceResult'){
+      if(this.menuChoice===0)void this.perform('practice');
+      else this.reset();
+    }
     else if(this.phase==='result'){
-      if(this.passed){this.phase='courtyard';this.face=1;this.goal=null;}
+      if(this.passed&&this.menuChoice===1){this.phase='courtyard';this.face=1;this.goal=null;}
       else void this.perform();
     }
   }
@@ -174,26 +219,25 @@ export class Chamber extends Stage{
     const confirm=['KeyJ','Space','Enter','NumpadEnter'].includes(code);
     if(this.phase==='approach'||this.phase==='courtyard'){if(confirm)this.interact();return;}
     if(this.phase==='reply'){
-      if(confirm||code==='ArrowRight')this.turnPage();
+      if(confirm||code==='ArrowRight')this.turnPage(this.api.isPortraitUI?.());
       if(code==='ArrowLeft'||code==='KeyA')this.previousPage();
       return;
     }
-    if((this.phase==='ready'||this.phase==='result')&&['ArrowLeft','ArrowRight'].includes(code)){
-      if(this.phase==='ready'||this.passed)this.menuChoice=code==='ArrowRight'?1:0;
+    if((this.opening||this.phase==='result'||this.phase==='practiceResult')&&['ArrowLeft','ArrowRight'].includes(code)){
+      const last=this.opening?2:(this.passed||this.phase==='practiceResult'?1:0);
+      this.menuChoice=clamp(this.menuChoice+(code==='ArrowRight'?1:-1),0,last);
       return;
     }
-    if(this.phase==='play'){
+    if(this.striking){
       if(digit)this.strike(Number(digit[1])-1);else if(keyLane.has(code))this.strike(keyLane.get(code));
+      else if(this.phase==='practice'&&confirm)this.reset();
     }else if(this.phase==='listen'){
-      if(code==='Enter'||code==='Space'||code==='KeyJ')this.reset();
+      if(confirm)this.reset();
     }else if(code==='KeyK'){
-      if(this.phase==='ready')void this.perform(true);
+      if(this.opening)void this.perform('listen');
       else if(this.phase==='result')void this.perform();
-    }else if(confirm){
-      if(this.phase==='ready'&&this.menuChoice===1)void this.perform(true);
-      else if(this.phase==='result'&&this.menuChoice===0)void this.perform();
-      else this.confirm();
-    }else if(this.phase==='ready'&&digit)void this.perform();
+    }else if(confirm)this.confirm();
+    else if(this.opening&&digit)void this.perform();
   }
   press(x,y){
     if(this.done)return;
@@ -202,19 +246,23 @@ export class Chamber extends Stage{
       const onProp=approach?rectHit(x,y,572,510,360,188):rectHit(x,y,partnerX-134,354,238,357);
       if(this.near&&(onProp||inside(x,y,approach?approachHint:meetingHint)))this.interact();
       else if(onProp||y>floorY-103)this.go(onProp?(approach?seatX:dest.x):clamp(x,195,1392));
-    }else if(this.phase==='reply'){
+      return;
+    }
+    if(this.api.isPortraitUI?.())return;
+    if(this.phase==='reply'){
       const control=this.replyLayout?.buttons?.find(r=>inside(x,y,r));
       if(control?.id==='previous')this.previousPage();
       else if((control&&control.id!=='leave')||(this.replyLayout?.bounds&&inside(x,y,this.replyLayout.bounds)))this.turnPage();
-    }else if(this.phase==='play'){
+    }else if(this.striking){
+      if(this.phase==='practice'&&inside(x,y,choices.stop)){this.reset();return;}
       if(inside(x,y,board))this.strike(clamp(Math.floor((x-laneLeft)/laneWidth),0,4));
     }else if(this.phase==='listen'){if(inside(x,y,choices.stop))this.reset();}
-    else if(this.phase==='result'){
-      if(inside(x,y,choices.result[0]))void this.perform();
-      else if(this.passed&&inside(x,y,choices.result[1]))this.confirm();
-    }else if(this.phase==='ready'||this.phase==='audioError'){
-      if(inside(x,y,choices.ready[1]))void this.perform(true);
-      else if(inside(x,y,choices.ready[0]))void this.perform();
+    else if(this.phase==='result'||this.phase==='practiceResult'){
+      const i=choices.result.findIndex(r=>inside(x,y,r));
+      if(i===0||i===1&&(this.passed||this.phase==='practiceResult')){this.menuChoice=i;this.confirm();}
+    }else if(this.opening){
+      const i=choices.ready.findIndex(r=>inside(x,y,r));
+      if(i>=0)void this.perform(openingModes[i]);
     }
   }
   move(){} release(){}
@@ -228,19 +276,29 @@ export class Chamber extends Stage{
       this.replyShown=Math.min(words[this.replyIndex].text.length,this.replyShown+dt*16);
       return;
     }
-    if(this.phase!=='play'&&this.phase!=='listen')return;
+    if(!this.playing)return;
     this.at=this.take.position();
     const section=sectionAt(this.at);
     if(section!==this.act){this.act=section;this.api.act?.(section);}
     if(this.phase==='listen'){
+      const {notes}=this.program;
       while(this.cursor<notes.length&&notes[this.cursor].time<=this.at){
         const n=notes[this.cursor++];this.pulses[n.lane]=n.time;
       }
     }else this.expire();
-    if(this.at>=duration)this.conclude();
+    if(this.at>=this.program.duration)this.conclude();
+  }
+  *visibleNotes(horizon){
+    const {notes}=this.program;
+    for(let i=Math.max(0,this.cursor-1);i<notes.length;i++){
+      const n=notes[i],delta=n.time-this.at;
+      if(delta>horizon)break;
+      if(delta>=-.23&&!this.scored[i]&&!(this.demo&&delta<0))yield {n,delta,i};
+    }
   }
   board(c){
     const {x,y,w,h}=board;
+    const {notes,duration}=this.program;
     const bed=c.createLinearGradient(0,y,0,y+h);
     bed.addColorStop(0,'#6d4232');bed.addColorStop(.22,'#4b342c');bed.addColorStop(.74,'#382c26');bed.addColorStop(1,'#6e4634');
     c.save();c.shadowColor='#26192080';c.shadowBlur=9;c.shadowOffsetY=3;
@@ -252,7 +310,7 @@ export class Chamber extends Stage{
       const sy=y+48+j*3.75;
       line(c,x+33,sy,x+w-39,sy+4,j%4===0?'#d7b78662':'#c5aa7939',j%4===0?1.4:.8);
     }
-    const stage=sectionAt(this.at),level=difficultyAt(this.at),horizon=[2.8,2.4,2.05][level];
+    const stage=sectionAt(this.at),level=difficultyAt(this.at),horizon=horizonAt(this.at);
     const top=y+37;
     for(let lane=0;lane<5;lane++){
       const hx=hitXs[lane],ry=row(lane),shade=silk[lane];
@@ -270,18 +328,15 @@ export class Chamber extends Stage{
         line(c,hx-24,ry+16,hx+24,ry+16,shade,2);
       }
     }
-    for(let i=Math.max(0,this.cursor-1);i<notes.length;i++){
-      const n=notes[i],delta=n.time-this.at;
-      if(delta>horizon)break;
-      if(delta<-.23||this.scored[i]||(this.demo&&delta<0))continue;
+    for(const {n,delta,i} of this.visibleNotes(horizon)){
       const hx=hitXs[n.lane],ry=row(n.lane),sy=ry-(ry-top-4)*delta/horizon;
       const r=i===this.cursor?9.5:7.4;
       line(c,hx,sy-13,hx,sy-4,silk[n.lane],2);
       path(c,[[hx-r,sy],[hx,sy-r*.86],[hx+r,sy],[hx,sy+r*.86]],silk[n.lane],'#34281e',1.6);
       if(n.pitch>=74)oval(c,hx,sy,2,2,'#3d3026');
     }
-    text(c,'月过西厢 · '+phrases[stage],x+54,y+24,19,parchment);
-    const notice=this.flash&&this.at-this.flash.at<.83?this.flash:null;
+    text(c,this.phase==='practice'?'十秒练习':'月过西厢 · '+phrases[stage],x+54,y+24,19,parchment);
+    const notice=this.notice;
     if(notice&&!this.demo){
       const ms=notice.ms===undefined?'':(' '+(notice.ms>=0?'+':'')+notice.ms+' ms');
       text(c,notice.label+ms,x+w*.455,y+23,19,silk[notice.lane],'center');
@@ -301,7 +356,7 @@ export class Chamber extends Stage{
       oval(c,0,0,4.7,2,i%2?'#e8a09bd6':'#f0c6a8bd');c.restore();
     }
     const wave=Math.max(...this.pulses),energy=playing?Math.exp(-Math.max(0,this.at-wave)*4):0;
-    const magnet=clamp(this.at/duration,0,1);
+    const magnet=clamp(this.at/this.program.duration,0,1);
     const ladyX=after?partnerX:1230-(playing?125*magnet:0);
     const ladyY=floorY-7,presenting=after&&this.passed;
     const hand={x:ladyX-57-(presenting?16:energy*8),y:ladyY-132-(presenting?15:Math.sin(clock*1.15)*4+energy*9)};
@@ -321,16 +376,22 @@ export class Chamber extends Stage{
       line(c,lx-7,ly+14,lx+7,ly+14,'#795335',2.5);line(c,lx,ly+15,lx+Math.sin(clock)*2,ly+23,'#ac5944',1.8);
     }
     c.save();c.translate(52,123);courtyardZheng(c,energy);c.restore();
-    if(playing||this.phase==='ready'||this.phase==='loading'||this.phase==='result'||this.phase==='audioError'){
+    if(playing||this.opening||['loading','result','practiceResult'].includes(this.phase)){
       this.player(c,{height:295,front:{x:694+energy*8,y:568-energy*11},rear:{x:660,y:566},facing:1});
     }else this.player(c,{height:295});
   }
   paint(c){
-    const playing=this.phase==='play'||this.phase==='listen';
+    const playing=this.playing, portraitUI=this.api.isPortraitUI?.();
     this.scenery(c,playing);
     if(playing){
-      this.board(c);
-      if(this.demo)button(c,choices.stop,'结束试听',false);
+      if(portraitUI&&!this.demo)return;
+      if(portraitUI){
+        c.save();c.translate(800,873);c.scale(1.25,1.38);c.translate(-800,-873);
+        this.board(c);c.restore();
+      }else{
+        this.board(c);
+        if(this.demo||this.phase==='practice')button(c,choices.stop,this.demo?'结束试听':'结束练习',false);
+      }
       return;
     }
     if(this.phase==='approach'||this.phase==='courtyard'){
@@ -343,6 +404,7 @@ export class Chamber extends Stage{
       light(c,prop.x,prop.y,this.near?13:21,this.time,'#f5ce76');
       return;
     }
+    if(portraitUI){this.replyLayout=null;return;}
     if(this.phase==='reply'){
       const card=words[this.replyIndex];
       this.replyLayout=drawDialogue(c,'xixiang',{...card,vertical:true},{
@@ -351,22 +413,78 @@ export class Chamber extends Stage{
       });
       return;
     }
-    if(this.phase==='result'){
+    if(this.phase==='result'||this.phase==='practiceResult'){
+      const practice=this.phase==='practiceResult';
       paper(c,96,63,519,211);
-      text(c,this.passed?'一曲相和':'曲终待合',124,97,31,burgundy);
+      text(c,practice?'练习结束':this.passed?'一曲相和':'曲终待合',124,97,31,burgundy);
       text(c,'准确率 '+Math.round(this.accuracy()*100)+'%    最长连奏 '+this.best,125,138,25,dark);
       text(c,'正拍 '+this.perfect+'    近拍 '+(this.good+this.close)+'    漏音 '+this.missed+'    空弦 '+this.extra,126,174,21,dark);
-      if(!this.passed)text(c,'达到 65% 即可赴约',331,237,21,burgundy);
-      button(c,choices.result[0],'重奏',this.menuChoice===0);
-      if(this.passed)button(c,choices.result[1],'起身赴约',this.menuChoice===1);
+      if(!this.passed&&!practice)text(c,'达到 65% 即可赴约',331,237,21,burgundy);
+      button(c,choices.result[0],practice?'再练一次':'重奏',this.menuChoice===0);
+      if(this.passed||practice)button(c,choices.result[1],practice?'回到曲目':'起身赴约',this.menuChoice===1);
       return;
     }
     paper(c,96,61,523,175);text(c,'月过西厢',124,98,35,burgundy);
-    text(c,this.phase==='audioError'?'筝声未载入，请重试。':'音符抵达雁柱时，按 1–5 或点弦。',126,144,24,dark);
+    text(c,this.phase==='audioError'?'筝声未载入，请重试。':rhythmInstructions,126,144,24,dark);
     if(this.phase==='loading')text(c,'调弦中…',127,195,23,dark);
-    else{button(c,choices.ready[0],'开弦',this.menuChoice===0);button(c,choices.ready[1],'听全曲',this.menuChoice===1);}
+    else choices.ready.forEach((r,i)=>button(c,r,openingLabels[i],this.menuChoice===i));
+  }
+  mobilePanel(){
+    if(this.done||this.phase==='approach'||this.phase==='courtyard')return null;
+    if(this.phase==='reply'){
+      const card=words[this.replyIndex];
+      const buttons=[];
+      if(this.replyIndex>0)buttons.push({id:'previous',label:'上句'});
+      if(this.history)buttons.push({id:'resume',label:'回到当前'});
+      else buttons.push({id:'next',label:this.replyIndex===words.length-1?'收下曲谱':'下一句'});
+      return {kind:'dialogue',speaker:card.who,text:card.text,buttons};
+    }
+    if(this.playing){
+      const practice=this.phase==='practice',horizon=horizonAt(this.at);
+      const timeText='剩余 '+Math.max(0,Math.ceil(this.program.duration-this.at))+' 秒';
+      if(this.demo)return {kind:'menu',title:'试听全曲',text:timeText,buttons:[{id:'stop',label:'结束试听'}]};
+      const next=this.program.notes[this.cursor],notice=this.notice;
+      const buttons=tonic.map((name,i)=>({id:'lane-'+(i+1),label:(i+1)+' '+name,lane:i+1,
+        active:difficultyAt(this.at)===0&&next?.lane===i}));
+      if(practice)buttons.push({id:'stop',label:'结束练习'});
+      const notes=Array.from(this.visibleNotes(horizon),({n,delta,i})=>({id:i,lane:n.lane+1,progress:clamp(1-delta/horizon,0,1)}));
+      return {kind:'rhythm',title:practice?'十秒练习':'月过西厢',
+        text:'合拍 '+Math.round(this.accuracy()*100)+'% · '+timeText,hint:notice?.label||'音符抵达雁柱时点弦。',
+        notes,buttons};
+    }
+    const {phase}=this;
+    if(phase==='result'||phase==='practiceResult'){
+      const practice=phase==='practiceResult';
+      const buttons=[practice?{id:'practice',label:'再练一次'}:{id:'play',label:'重奏'}];
+      if(practice)buttons.push({id:'back',label:'回到曲目'});
+      else if(this.passed)buttons.push({id:'continue',label:'起身赴约'});
+      return {kind:'menu',title:practice?'练习结束':this.passed?'一曲相和':'曲终待合',
+        text:'准确率 '+Math.round(this.accuracy()*100)+'% · 最长连奏 '+this.best,
+        hint:practice||this.passed?'':'达到 65% 即可赴约',buttons};
+    }
+    return {kind:'menu',title:'月过西厢',
+      text:phase==='audioError'?'筝声未载入，请重试。':phase==='loading'?'调弦中…':'音符抵达雁柱时点弦，可先练习十秒。',
+      buttons:this.opening?openingModes.map((id,i)=>({id,label:openingLabels[i]})):[]};
+  }
+  mobileAction(id){
+    if(this.done)return;
+    if(this.opening&&openingModes.includes(id)){void this.perform(id);return;}
+    if(this.phase==='reply'){
+      if(id==='previous')this.previousPage();
+      else if(id==='next'||id==='resume')this.turnPage(true);
+    }else if(this.playing){
+      if(id==='stop'&&(this.demo||this.phase==='practice'))this.reset();
+      else if(/^lane-[1-5]$/.test(id))this.strike(Number(id.slice(-1))-1);
+    }else if(this.phase==='practiceResult'){
+      if(id==='practice')void this.perform('practice');
+      else if(id==='back')this.reset();
+    }else if(this.phase==='result'){
+      if(id==='play')void this.perform();
+      else if(id==='continue'&&this.passed){this.menuChoice=1;this.confirm();}
+    }
   }
   getState(){
+    const {notes,duration}=this.program;
     const next=notes[this.cursor],target=this.phase==='approach'?openings:meeting;
     const walking=!this.done&&(this.phase==='approach'||this.phase==='courtyard');
     return {key:this.id,phase:this.phase,act:this.act,done:this.done,step:this.cursor,playerX:this.playerX,camera:0,
@@ -374,11 +492,12 @@ export class Chamber extends Stage{
       task:walking?this.task:undefined,
       cameraActor:{x:this.playerX,y:floorY-148},cameraFocus:{...target},
       scoreTime:this.at,duration,audioClock:this.take?'AudioContext':null,total:notes.length,nextNote:next?{lane:next.lane,time:next.time}:null,
-      lanes:hitXs.map((x,j)=>({x,y:row(j)})),board:{...board},boardVisible:this.phase==='play'||this.phase==='listen',
+      lanes:hitXs.map((x,j)=>({x,y:row(j)})),board:{...board},boardVisible:this.playing,
       buttons:choices,nearTarget:this.near,nearHint:this.phase==='approach'?{...approachHint}:{...meetingHint},focusX:target.x,focusY:target.y,
       replyIndex:this.replyIndex,replyShown:Math.floor(this.replyShown),replyLength:words[this.replyIndex]?.text.length||0,history:this.history,
       replyButtons:this.replyLayout?.buttons?.map(b=>({...b}))||[],difficulty:difficultyAt(this.at),window:timing[difficultyAt(this.at)].limit,
       perfect:this.perfect,good:this.good,near:this.close,misses:this.missed,extras:this.extra,combo:this.combo,maxCombo:this.best,
-      accuracy:this.accuracy(),passed:['result','courtyard','reply'].includes(this.phase)&&this.passed,demo:this.demo};
+      accuracy:this.accuracy(),passed:['result','courtyard','reply'].includes(this.phase)&&this.passed,demo:this.demo,
+      practice:this.kind==='practice',feedback:this.notice?.label||''};
   }
 }

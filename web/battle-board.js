@@ -2,6 +2,8 @@ import {clamp,line,oval,path,curve,light,glint,cream,gold,ink,jade,red} from './
 import {chargeEnd} from './battle-foes.js';
 
 const bronze='#65442d', brass='#e0bf83', riverWax='#86c6ae', cinnabar='#df8263';
+const combatInk={hurt:'#ffc0aa',guard:'#b3eed8','armour-break':'#ffdf98'};
+const skillInkTone={charging:'#ecd6ac',cooldown:'#ead2bd',ready:'#b3eed8'};
 function calligraphy(c,text,x,y,size,align='center',colour='#fff0c9'){
   c.save();c.font=size+'px "Theatre Kai", KaiTi, STKaiti, "Songti SC", serif';
   c.textAlign=align;c.textBaseline='middle';c.lineJoin='round';
@@ -31,7 +33,7 @@ function arc(c,x,y,r,start,end,colour,width){
 }
 function heroCord(c,b,x,y,width){
   c.save();c.translate(x,y);
-  const energy=clamp(b.energy/100,0,1),ready=b.energy>=b.cost&&b.skillCD<=.05;
+  const energy=clamp(b.energy/100,0,1),ready=b.skillState==='ready';
   // The long thread carries vitality. An incomplete gilt hoop carries the stored energy;
   // the woven motif catches light when its technique is available.
   silk(c,13,0,width,8,b.hp/b.maxHp,b.hpLag/b.maxHp,riverWax);
@@ -99,6 +101,11 @@ export function hud(c,b){
   const width=Math.min(188,span*.30);
   heroCord(c,b,left+inset,y,width);
   calligraphy(c,'气血　'+b.hp+' / '+b.maxHp,left+inset+15,y-21,19,'left');
+  const canFight=b.outcome==='active'&&!b.open, center=(left+right)/2;
+  if(canFight)calligraphy(c,'K '+b.skillLabel,left+inset+15,y+24,20,'left',skillInkTone[b.skillState]);
+  if(canFight&&b.skillHint)calligraphy(c,b.skillHint,center,y+29,22);
+  const notice=b.combatNotice;
+  if(notice)calligraphy(c,notice.text,center,y-42,30,'center',combatInk[notice.kind]);
   const boss=b.boss;
   if(boss){
     bossCord(c,boss,right-inset-12,y,Math.min(215,span*.32));
@@ -111,7 +118,7 @@ export function hud(c,b){
       }
     }
   }
-  if(b.targetText)calligraphy(c,b.targetText,(left+right)/2,y-2,23);
+  if(b.targetText)calligraphy(c,b.targetText,center,y-2,23);
 }
 export function verdict(c,b){
   const won=b.outcome==='victory',fade=won?1:clamp(b.age*2.1,0,1);

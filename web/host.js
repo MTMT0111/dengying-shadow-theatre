@@ -4,6 +4,7 @@ import {createTheatre} from './theatre.js';
 import {StageSound} from './sound.js';
 import {createPauseMenu} from './pause-menu.js';
 import {createCamera} from './camera.js';
+import {createMobilePanel} from './mobile-panel.js';
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), canvas=$('screen'), output=canvas.getContext('2d',{alpha:false});
@@ -15,24 +16,38 @@ const names={jiehuodu:'借火渡',nezha:'哪吒闹海',wukong:'三借芭蕉扇',
 const route=Object.keys(names);
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
-const sealKey='dengying.seals.v1', seals=new Set();
+const sealKey='dengying.seals.v1',introKey='dengying.opened-show.v1',seals=new Set();
+const checkpointKey=key=>'dengying.checkpoint.v1.'+key;
+function checkpoint(key){
+  const entry=read(checkpointKey(key),null);
+  return entry?.version===1&&entry.key===key&&(entry.act===1||entry.act===2)?entry:null;
+}
+function clearCheckpoint(key){try{localStorage.removeItem(checkpointKey(key));}catch{}}
 function readSeals(){
   const saved=read(sealKey,[]);
   if(Array.isArray(saved))for(const key of saved)if(route.includes(key))seals.add(key);
 }
 readSeals();
-window.addEventListener('storage',e=>{if(e.key===sealKey)readSeals();});
+window.addEventListener('storage',e=>{if(e.key===sealKey){readSeals();updateProgress();}});
 const sound=new StageSound(),keys=new Set();
 let mode='loading',current='map',scene=null,map=null,act=0,paused=false,request=0;
 let pointer=null,askedFull=false,muted=read('dengying.muted.v1',false)===true;
 let mapGesture=null,mapPosition=null;
-let previous=0,time=0,endTime=0;
+let previous=0,time=0,pauseFrom=null,mobilePanelOn=false;
+let openedShow=seals.size>0||read(introKey,false)===true;
 const muteButton=$('mute');
 function applyMute(){sound.mute(muted);muteButton.setAttribute('aria-pressed',String(muted));}
 function toggleMute(){muted=!muted;applyMute();save('dengying.muted.v1',muted);}
 muteButton.addEventListener('click',event=>{toggleMute();if(event.detail)focusStage();});
 applyMute();
 const audioDialog=$('audioDialog'), soundSettings=$('soundSettings'), stageActions=$('stageActions');
+const mapActions=$('mapActions'),curtain=$('curtainCall'),nextPlay=$('nextPlay'),returnMap=$('returnMap');
+const mobilePanel=createMobilePanel($('mobilePanel'),action=>{
+  if(mode==='play'&&!paused&&!audioDialog.open){
+    void sound.unlock();
+    scene.mobileAction?.(action);
+  }
+});
 
 const audioKey = 'dengying.audio.v1';
 const savedAudio = read(audioKey, {});
@@ -79,13 +94,28 @@ audioDialog.addEventListener('close', () => {
 });
 
 const menu=createPauseMenu({
-  root:$('rest'),names,completed:seals,resume:()=>pause(false),
-  leave:()=>openMap(current),enter,restart:()=>enter(current),
+  root:$('rest'),names,completed:seals,checkpoint,resume:()=>pause(false),
+  leave:()=>openMap(current),enter,restart:()=>enter(current,{fromStart:true}),
   settings:e=>showAudioSettings(e.currentTarget)
 });
 
+function updateProgress(){
+  const label='已点亮 '+seals.size+'/'+route.length;
+  $('sealCount').textContent=label;
+  $('curtainProgress').textContent=label;
+  $('mapIntro').hidden=openedShow||seals.size>0;
+  $('mapIntro').textContent=portrait.matches?'点戏台入戏，左右拖动看其他戏台':'点戏台入戏，或按数字一到七选戏';
+  $('startFirst').hidden=seals.size>0;
+}
+function syncInteractivity(){
+  stageActions.inert=mapActions.inert=curtain.inert=paused;
+  canvas.inert=paused||mode==='end'||mode==='loading';
+  $('menuToggle').setAttribute('aria-expanded',String(paused));
+}
 function setMode(next){
   mode=next;stage.dataset.mode=next;$('loading').hidden=next!=='loading';stageActions.hidden=next==='loading';
+  mapActions.hidden=next!=='map';curtain.hidden=next!=='end';
+  syncInteractivity();
 }
 function cancelInput(){
   for(const code of keys)(mode==='map'?map:scene)?.key(code,false);
@@ -93,12 +123,20 @@ function cancelInput(){
   canvas.style.cursor='';
 }
 function focusStage(){canvas.focus({preventScroll:true});}
-function pause(value){
+function pause(value,select=false){
   if(!['play','map','end'].includes(mode))return;
   cancelInput();paused=value;sound.pause(value);
-  stageActions.inert=value;
-  $('menuToggle').setAttribute('aria-expanded',String(value));
-  if(value)menu.open(current);else{menu.close();focusStage();}
+  if(value){
+    pauseFrom=select?$('selectPlay'):null;
+    syncInteractivity();
+    menu.open(current,select);
+  }else{
+    menu.close();syncInteractivity();
+    if(mode==='end')$('curtainTitle').focus({preventScroll:true});
+    else if(pauseFrom&&!pauseFrom.closest('[hidden]'))pauseFrom.focus({preventScroll:true});
+    else focusStage();
+    pauseFrom=null;
+  }
 }
 function requestExit(){
   if(current==='map'||mode==='loading')return;
@@ -106,8 +144,13 @@ function requestExit(){
   menu.exit();
 }
 $('menuToggle').onclick=()=>pause(!paused);
+$('selectPlay').onclick=()=>pause(true,true);
+$('startFirst').onclick=()=>enter(route[0]);
+nextPlay.onclick=()=>enter(route[route.indexOf(current)+1]);
+returnMap.onclick=()=>openMap(current);
 function loading(key){
-  cancelInput();menu.close();paused=false;stageActions.inert=false;$('menuToggle').setAttribute('aria-expanded','false');sound.pause(false);current=key;stage.dataset.scene=key;scene=null;endTime=0;setMode('loading');
+  cancelInput();menu.close();paused=false;pauseFrom=null;sound.pause(false);
+  current=key;stage.dataset.scene=key;scene=null;setMode('loading');
   $('loadBar').hidden=false;$('loadBar').value=0;$('retry').hidden=true;
   $('loadInk').style.backgroundImage=key==='map'?'none':'url("./assets/shadows/'+key+'.webp")';
   return ++request;
@@ -124,7 +167,7 @@ async function openMap(arrival){
     if(!map)map=createMap({enter,sprite,img,completed:seals});
     if(arrival)map.arrive(arrival);
     mapPosition=null;
-    setMode('map');$('travelStatus').textContent='山水戏图';focusStage();
+    updateProgress();setMode('map');$('travelStatus').textContent='山水戏图';focusStage();
   }catch(error){failed(error,id);}
 }
 async function full(){
@@ -134,8 +177,9 @@ async function full(){
     else await root.webkitRequestFullscreen?.();
   }catch{/* The canvas still occupies the entire browser viewport. */}
 }
-async function enter(key){
+async function enter(key,{fromStart=false}={}){
   if(!route.includes(key))return;
+  if(fromStart)clearCheckpoint(key);
   if(!touch.matches&&!askedFull&&navigator.userActivation?.isActive!==false){
     askedFull=true;void full();
   }
@@ -144,14 +188,23 @@ async function enter(key){
     await prepareStage(key,n=>{if(id===request)$('loadBar').value=n;});
     if(id!==request)return;
     scene=createTheatre(key,{img,sprite,background,puppet,music:sound,sfx:name=>sound.cue(name),
+      isPortraitUI:()=>mobilePanelOn,
+      resumeCheckpoint:checkpoint(key),
+      saveCheckpoint(data){if(request===id&&mode==='play')save(checkpointKey(key),data);},
       restart(){if(request===id&&mode==='play')void enter(key);},
-      act(next){act=next;if(key==='jiehuodu'&&next===2)sound.scene('bridge');else sound.act(next);},
+      act(next){if(request!==id)return;act=next;if(key==='jiehuodu'&&next===2)sound.scene('bridge');else sound.act(next);},
       finish(){
         if(request!==id||mode!=='play')return;
-        readSeals();seals.add(key);save(sealKey,[...seals]);cancelInput();
-        endTime=2;setMode('end');$('travelStatus').textContent=names[key]+'，已通关';
+        readSeals();seals.add(key);save(sealKey,[...seals]);clearCheckpoint(key);cancelInput();
+        $('curtainTitle').textContent=names[key]+' · 已通关';
+        const following=route[route.indexOf(key)+1];
+        nextPlay.hidden=!following;
+        if(following)nextPlay.textContent='下一折 · '+names[following];
+        updateProgress();setMode('end');$('travelStatus').textContent=names[key]+'，已通关';
+        $('curtainTitle').focus({preventScroll:true});
       }
     });
+    if(!openedShow){openedShow=true;save(introKey,true);}
     setMode('play');$('travelStatus').textContent=names[key];focusStage();
   }catch(error){failed(error,id);}
 }
@@ -169,7 +222,7 @@ function resize(){
   }
 }
 new ResizeObserver(resize).observe(canvas);
-portrait.addEventListener('change',()=>{mapPosition=null;resize();});
+portrait.addEventListener('change',()=>{mapPosition=null;updateProgress();resize();});
 window.addEventListener('resize',resize);resize();
 function coords(e){
   const r=canvas.getBoundingClientRect();
@@ -182,7 +235,7 @@ function input(code,down){
   if(!receiver)return;
   if(down){if(keys.has(code))return;keys.add(code);}else keys.delete(code);
   receiver.key(code,down);
-  if(mode==='map'&&down&&code==='Tab'&&portrait.matches)camera.focusMap(map.getState().selection);
+  if(mode==='map'&&down&&(code==='BracketLeft'||code==='BracketRight')&&portrait.matches)camera.focusMap(map.getState().selection);
 }
 window.addEventListener('keydown',e=>{
   if(audioDialog.open||e.altKey||e.ctrlKey||e.metaKey||mode==='loading')return;
@@ -205,10 +258,9 @@ window.addEventListener('keydown',e=>{
       else if(document.webkitFullscreenElement)document.webkitExitFullscreen();else void full();
     }return;
   }
-  if(e.target instanceof HTMLButtonElement)return;
-  if(mode==='end'){if(['Space','Enter','KeyJ'].includes(k)){e.preventDefault();if(!e.repeat)openMap(current);}return;}
-  const tab=mode==='map'&&k==='Tab',digit=/^(Digit|Numpad)[1-7]$/.test(k);
-  if(!tab&&!digit&&!controls.has(k))return;
+  if(e.target instanceof HTMLButtonElement||mode==='end')return;
+  const select=mode==='map'&&(k==='BracketLeft'||k==='BracketRight'),digit=/^(Digit|Numpad)[1-7]$/.test(k);
+  if(!select&&!digit&&!controls.has(k))return;
   e.preventDefault();if(!e.repeat){void sound.unlock();input(k,true);}
 });
 window.addEventListener('keyup',e=>{if(keys.has(e.code))input(e.code,false);});
@@ -216,11 +268,10 @@ window.addEventListener('blur',cancelInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelInput();if(mode==='play'&&!paused)pause(true);}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
-  if(e.button!==0||pointer!==null||mode==='loading'||paused)return;
+  if(e.button!==0||pointer!==null||!['map','play'].includes(mode)||paused||mobilePanelOn)return;
   const [x,y]=coords(e);
   if(x<0||x>1600||y<0||y>900)return;
   e.preventDefault();focusStage();void sound.unlock();
-  if(mode==='end'){openMap(current);return;}
   pointer=e.pointerId;canvas.setPointerCapture(pointer);
   if(mode==='map'&&portrait.matches)mapGesture={startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,dragged:false};
   else if(mode==='map')map.press(x,y,0);
@@ -278,15 +329,19 @@ function frame(now){
   if(!paused&&!audioDialog.open&&!document.hidden){
     time+=dt;
     if(mode==='play')scene.update(dt,keys);else if(mode==='map')map.update(dt,keys);
-    else if(mode==='end'&&(endTime-=dt)<=0)void openMap(current);
   }
   const state=(portrait.matches||touch.matches)&&(mode==='map'?map:scene)?.getState();
+  const panel=portrait.matches&&mode==='play'&&!paused&&!audioDialog.open ? scene.mobilePanel?.() : null;
+  mobilePanelOn=Boolean(panel);
+  mobilePanel.update(panel);
   const touchMode=touch.matches&&mode==='play'&&!paused&&!audioDialog.open ? state?.touchControls ?? '' : '';
   if((pad.dataset.controls||'')!==touchMode){
     for(const code of touchKeys.values())input(code,false);
     touchKeys.clear();pad.dataset.controls=touchMode;pad.hidden=!touchMode;
   }
-  const objective=portrait.matches&&touchMode==='story' ? state.task ?? '' : '';
+  let objective='';
+  if(portrait.matches&&touchMode==='story')objective=state.task??'';
+  if(portrait.matches&&touchMode==='battle')objective=state.mobileBattleStatus??'';
   if(touchObjective.textContent!==objective){
     touchObjective.textContent=objective;touchObjective.hidden=!objective;
   }

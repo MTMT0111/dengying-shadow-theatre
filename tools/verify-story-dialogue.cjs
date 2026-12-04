@@ -176,6 +176,7 @@ async function rehearse(browser, key, input, branch) {
         assert(s.actions.includes('合断边'));
       }
       const secs = +((Date.now() - start) / 1000).toFixed(1);
+      await p.getByRole('button', { name: '回戏图', exact: true }).click();
       await p.waitForFunction(() => dengyingState().mode === 'map', undefined, { timeout: 11000 });
       assert((await sceneState(p)).seals.includes(key));
       await p.reload({ waitUntil: 'domcontentloaded' });

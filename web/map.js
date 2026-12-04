@@ -333,9 +333,8 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
     if(!down){held.delete(code);return false;}
     if(held.has(code))return true;
     held.add(code);
-    if(code==='Tab'){
-      const back=held.has('ShiftLeft')||held.has('ShiftRight')||held.has('Shift');
-      selected=(selected+(back?-1:1)+doors.length)%doors.length;
+    if(code==='BracketLeft'||code==='BracketRight'){
+      selected=(selected+(code==='BracketLeft'?-1:1)+doors.length)%doors.length;
       hovered=-1;roadHover=null;keyboardFocus=true;first=false;return true;
     }
     if(code==='Enter'||code==='NumpadEnter'||code==='Space'){

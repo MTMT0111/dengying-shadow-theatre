@@ -149,19 +149,14 @@ async function run() {
     // Observe both the visible canvas and the offscreen plate used on 16:10 monitors.
     await page.addInitScript(() => {
       window.battleWords = new Set();
-      window.curtain = {end:null,returned:null,keys:[],result:null};
+      window.curtain = {end:null,result:null};
       document.addEventListener('DOMContentLoaded',()=>{
         const stage=document.querySelector('#stage');
         new MutationObserver(()=>{
           if(stage.dataset.mode==='end' && window.curtain.end===null) {
             window.curtain.end=performance.now();window.curtain.result=window.dengyingState();
           }
-          if(stage.dataset.mode==='map'&&window.curtain.end!==null&&window.curtain.returned===null)
-            window.curtain.returned=performance.now();
         }).observe(stage,{attributes:true,attributeFilter:['data-mode']});
-        addEventListener('keydown',event=>{
-          if(stage.dataset.mode==='end')window.curtain.keys.push(event.code);
-        },true);
       },{once:true});
       for (const method of ['fillText', 'strokeText']) {
         const draw = CanvasRenderingContext2D.prototype[method];
@@ -277,13 +272,12 @@ async function run() {
     assert.equal(s.outcome,'victory');
     assert.equal(Object.keys(captures).length,7);
     const end = Date.now();
-    // Release controls, then send no input at all during the curtain call.
+    // The curtain call remains open until the player chooses where to go.
+    await page.waitForTimeout(2200);
+    assert.equal(await page.evaluate(()=>dengyingState().mode),'end');
+    await page.getByRole('button',{name:'回戏图',exact:true}).click();
     await page.waitForFunction(() => dengyingState().mode === 'map', null, {timeout:12000});
-    const result = await page.evaluate(() => ({seals:dengyingState().seals, words:[...window.battleWords],
-      returnKeys:window.curtain.keys, returned:(window.curtain.returned-window.curtain.end)/1000}));
-    const returned=result.returned;
-    assert.deepEqual(result.returnKeys,[]);
-    assert(returned >= 1.85 && returned < 7, 'automatic return duration: '+returned+'s');
+    const result = await page.evaluate(() => ({seals:dengyingState().seals, words:[...window.battleWords]}));
     assert(result.seals.includes(opera));
     for(const word of ['得胜','败阵','点击戏幕或按回车重试'])assert(result.words.includes(word),word);
     assert(result.words.some(text=>/^气血\s*0\s*\/\s*100$/.test(text)));
@@ -291,7 +285,7 @@ async function run() {
     assert.deepEqual(errors,[]);
     const report = {url:pageURL.href, opera, device, deliberateMisses:timers.misses,unansweredWarnings:timers.unanswered,
       actualView, realSeconds:(end-start)/1000,
-      returnSeconds:returned, combat:s.combat, verdicts:['败阵','得胜'],captures};
+      explicitReturn:true, combat:s.combat, verdicts:['败阵','得胜'],captures};
     fs.writeFileSync(path.join(directory,'report.json'),JSON.stringify(report,null,2));
     console.log('Passed.', JSON.stringify(report));
   } finally { await close(); }

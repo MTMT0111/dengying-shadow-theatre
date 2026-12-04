@@ -4,6 +4,7 @@
 html,body,#stage{width:100%;height:100%;margin:0;overflow:hidden}
 #stage{position:relative;isolation:isolate;user-select:none;background:radial-gradient(ellipse at center,#38291e,#1c1511 85%)}
 #screen{position:absolute;inset:0;margin:auto;display:block;width:min(100vw,177.777778vh);height:min(100vh,56.25vw);outline:none;touch-action:none}
+#screen:focus-visible{outline:2px solid #ebcf9a;outline-offset:-2px}
 [hidden]{display:none!important}
 #loading{position:absolute;inset:0;display:grid;place-content:center;justify-items:center}
 #loading{background:#33271db5;gap:10px}
@@ -14,13 +15,79 @@ html,body,#stage{width:100%;height:100%;margin:0;overflow:hidden}
 .stage-actions{position:absolute;right:calc((100vw - min(100vw,177.777778vh))/2 + 16px);top:calc((100vh - min(100vh,56.25vw))/2 + 12px);display:flex;gap:6px}
 .stage-actions button{padding:5px 13px;border:1px solid #bfa471;background:#e9d7afee;color:#58432c;font:22px "Theatre Kai",KaiTi,serif;cursor:pointer;border-radius:2px;box-shadow:0 1px 5px #2a201d40}
 .stage-actions button[aria-pressed="true"]{background:#7c5137;color:#fff1cb;border-color:#7c5137}
-.touch-objective{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 50px);left:max(10px,env(safe-area-inset-left));margin:0;max-width:calc(100% - 30px);padding:5px 12px;color:#ffedbf;background:#30241de8;border:1px solid #bfa471;font:17px/1.45 "Theatre Kai",KaiTi,serif;pointer-events:none}
+.touch-objective{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 50px);left:max(10px,env(safe-area-inset-left));margin:0;max-width:calc(100% - 30px);padding:5px 12px;color:#ffedbf;background:#30241de8;border:1px solid #bfa471;font:17px/1.45 "Theatre Kai",KaiTi,serif;pointer-events:none;white-space:pre-line}
 .touch-controls{position:absolute;left:env(safe-area-inset-left);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);display:flex;justify-content:space-between;gap:4px;padding:6px;pointer-events:none}
 .touch-controls div{display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end}
 .touch-controls button{min-width:38px;min-height:42px;padding:0 4px;border:1px solid #bfa471;border-radius:3px;background:#30241ddd;color:#ffedbf;font:17px "Theatre Kai",KaiTi,serif;touch-action:none;pointer-events:auto}
 .touch-controls button:active{background:#704a32}
 .touch-controls [data-for]{display:none}
 .touch-controls[data-controls="battle"] [data-for~="battle"],.touch-controls[data-controls="ferry"] [data-for~="ferry"]{display:block}
+.map-actions{
+  position:absolute;left:50%;bottom:calc((100vh - min(100vh,56.25vw))/2 + 12px);transform:translateX(-50%);
+  max-width:calc(100% - 24px);width:max-content;color:#fff0cb;text-align:center;
+  font:clamp(16px,2.1vmin,21px)/1.35 "Theatre Kai",KaiTi,serif
+}
+.map-intro{width:max-content;max-width:100%;margin:0 auto 3px;padding:5px 10px;background:#32251bed;border:1px solid #bfa471}
+.map-buttons,.curtain-buttons{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}
+.map-buttons{padding:5px;background:#30241de8;border:1px solid #bfa471}
+#sealCount{padding:0 7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.map-buttons button,.curtain-buttons button,.mobile-buttons button{
+  min-height:42px;padding:5px 11px;font:inherit;cursor:pointer;border:1px solid #ba9b6e;border-radius:2px;
+  background:#f3e2bc;color:#4a3023
+}
+#startFirst,#nextPlay{background:#813f2d;color:#fff0cc;border-color:#c8a373}
+.map-buttons button:focus-visible,.curtain-buttons button:focus-visible,.mobile-buttons button:focus-visible{
+  outline:2px solid #fff2cf;outline-offset:2px
+}
+.curtain-call{position:absolute;inset:0;display:grid;place-items:center;background:#24181066;padding:12px}
+.curtain-paper{
+  width:min(410px,100%);padding:clamp(18px,4vw,30px);text-align:center;
+  color:#513927;background:#f0dfb7;border:1px solid #a38156;
+  box-shadow:0 4px 28px #1e161299,inset 0 0 0 4px #bea478;
+  font:22px/1.35 "Theatre Kai",KaiTi,serif
+}
+.curtain-paper h2{margin:0;font-size:clamp(22px,5vw,30px);font-weight:400}
+.curtain-paper p{margin:10px 0 16px;font-variant-numeric:tabular-nums}
+.curtain-buttons button:focus-visible{outline-color:#783f2c}
+.mobile-panel{
+  --mobile-edge:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+  position:absolute;inset:0;pointer-events:none;color:#ffedbf;
+  font:18px/1.42 "Theatre Kai",KaiTi,serif
+}
+.mobile-copy,.mobile-input{position:absolute;left:var(--mobile-edge);right:var(--mobile-edge)}
+.mobile-copy{
+  top:calc(max(10px,env(safe-area-inset-top)) + 51px);padding:8px 12px;
+  max-height:max(105px,calc((100dvh - 56.25vw)/2 - 67px));overflow:auto;overscroll-behavior:contain;
+  background:#30241cf5;border:1px solid #bfa471;pointer-events:auto;touch-action:pan-y
+}
+.mobile-copy p{margin:0;white-space:pre-line}
+.mobile-copy p + p:not([hidden]){margin-top:4px}
+.mobile-title{font-size:21px;color:#fff2ca}
+.mobile-quote{color:#fff6dd}
+.mobile-source,.mobile-hint{font-size:16px;color:#f0d4a5}
+.mobile-input{
+  bottom:max(10px,env(safe-area-inset-bottom));padding:6px;max-height:calc((100dvh - 56.25vw)/2 - 5px);
+  overflow:auto;overscroll-behavior:contain;background:#30241cf5;border:1px solid #bfa471;
+  pointer-events:auto;touch-action:pan-y
+}
+.mobile-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.mobile-input:has(.mobile-buttons[hidden]):has(.mobile-score[hidden]){display:none}
+.mobile-buttons button{min-height:44px;padding:4px 6px}
+.mobile-buttons button.active{background:#90523a;color:#fff3cc}
+.mobile-buttons button:disabled{opacity:.55;cursor:default}
+.mobile-panel[data-kind="dialogue"] button[data-action^="option:"]{grid-column:1/-1;text-align:left;padding-inline:10px}
+.mobile-panel[data-kind="rhythm"] .mobile-buttons,.mobile-score{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.mobile-panel[data-kind="rhythm"] button:not([data-lane]){grid-column:1/-1}
+.mobile-buttons button[data-lane]{min-height:48px;touch-action:none;white-space:pre-line}
+.mobile-score{
+  height:min(152px,max(60px,calc((100dvh - 56.25vw)/2 - 122px)));
+  margin-bottom:5px;overflow:hidden;border-bottom:2px solid #f5d594
+}
+.mobile-score > div{position:relative;background:#dfb37913;border-inline:1px solid #bfa4714d}
+.mobile-score i{
+  position:absolute;left:50%;width:48%;height:7px;transform:translate(-50%,-50%);
+  background:#ffe1a0;border-radius:4px;box-shadow:0 0 6px #ffc45f90
+}
 @media(max-width:900px),(max-height:506px){
   /* Keep the narrow toolbar clear of the listening demo's stop button. */
   #stage[data-scene="xixiang"] .stage-actions{right:calc(50% - min(28vw,49.777778vh))}
@@ -31,6 +98,8 @@ html,body,#stage{width:100%;height:100%;margin:0;overflow:hidden}
   #screen{width:100%;height:100%}
   #stage[data-scene] .stage-actions{right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top))}
   .stage-actions button{min-height:44px}
+  .map-actions{bottom:max(10px,env(safe-area-inset-bottom))}
+  .map-buttons button,.curtain-buttons button{min-height:44px}
   #rest{justify-content:center}
 }
 .pause-paper{width:min(340px,90vw);max-height:calc(100vh - 28px);overflow:auto;padding:25px 22px;color:#503c29;background:linear-gradient(100deg,#cdb686 0,#f2e5c5 4%,#f1e5c9 91%,#d8c39a);border:1px solid #ae9363;box-shadow:0 4px 26px #1f181350,inset 5px 0 #a2855266,inset -5px 0 #a2855266;font:21px/1.5 "Theatre Kai",KaiTi,serif}
