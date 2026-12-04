@@ -16,11 +16,11 @@ export function makeWave(b,wave){
     const [key,common,hp,height]=armies[family][kind];
     // Reinforcements approach from both ends; a circle or fan cannot erase the whole line at once.
     const home=boss?1485:wave===0?681+i*303:[1440,813,1750][i];
-    const max=boss?(b.fire?144:141):hp+(b.act>0?4:0);
+    const max=boss?(b.fire?112:108):hp+(b.act>0?2:0);
     return {id:`${b.act}-${wave}-${i}`,key,name:boss?(b.fire?'赤焰牛王':'震海鼓龟'):common,
       kind,boss,max,hp:max,lag:max,form:0,face:-1,x:home,y:floor,home,h:boss?315:height,
       clock:i*.57,rest:1.1+i*.22,tele:0,wind:0,run:0,reel:0,blink:0,
-      cycle:0,armour:kind===2?2:0,move:'',marks:[],tags:new Set(),echo:0};
+      cycle:0,armour:kind===2?2:0,guard:0,move:'',marks:[],tags:new Set(),echo:0};
   });
 }
 const bossMoves=[
@@ -36,31 +36,38 @@ function nextMove(b,e){
   return e.kind===0?'rush':e.kind===1?'brine':'drum';
 }
 function wind(e,move){
-  return ({rush:.64,burrow:.72,ram:.95,rush2:.79,drum:.78,doubleDrum:.90,brine:.64,
-    cinder:.70,ember:.62,fall:1.03}[move])*(e.boss&&e.form===2?.91:1);
+  return ({rush:.78,burrow:.82,ram:1.12,rush2:.98,drum:.95,doubleDrum:1.07,brine:.78,
+    cinder:.83,ember:.72,fall:1.2}[move])*(e.boss?1.08:1);
 }
 function emit(b,x,y,vx,vy,type,power){
   b.shots.push({x,y,vx,vy,type,power,life:type==='fall'?2.7:3.8,owner:b.swing,reflected:false});
 }
 function drum(b,e,speed){
-  for(const d of [-1,1])emit(b,e.x+d*37,floor-30,d*speed,0,'wave',e.boss?15:10);
+  for(const d of [-1,1])emit(b,e.x+d*37,floor-30,d*speed,0,'wave',e.boss?10:8);
+}
+function chargeDuration(move){return move==='rush2'?.65:move==='ram'?.57:.44;}
+function chargeSpeed(e){return e.boss?384:e.kind===2?339:289;}
+function chargeRadius(e){return e.boss?65:49;}
+export function chargeEnd(e){
+  const stop=clamp(e.x+e.face*chargeDuration(e.move)*chargeSpeed(e),178,1920);
+  return stop+e.face*chargeRadius(e);
 }
 function launch(b,e){
-  const move=e.move,power=e.boss?15:9;
-  if(['rush','burrow','ram','rush2'].includes(move)){
-    e.run=move==='rush2'?.79:move==='ram'?.66:.47;
-    if(move==='rush2')e.echo=1;
+  const move=e.move,power=e.boss?10:7;
+  if(['rush','burrow','ram','rush2','rushEcho'].includes(move)){
+    e.run=chargeDuration(move);
+    if(move==='rush2')e.echo=e.run+.38;
   }else{
-    if(move==='drum'||move==='doubleDrum'){
-      drum(b,e,e.form>0?320:284);
-      if(move==='doubleDrum')e.echo=.87;
+    if(move==='drum'||move==='doubleDrum'||move==='drumEcho'){
+      drum(b,e,e.form>0?284:260);
+      if(move==='doubleDrum')e.echo=.45;
     }else if(move==='fall'){
-      for(const mark of e.marks)emit(b,mark,327,0,302,'fall',power+1);
+      for(const mark of e.marks)emit(b,mark,327,0,278,'fall',power+1);
     }else{
-      const high=move==='ember';emit(b,e.x+e.face*41,floor-(high?161:45),e.face*(high?338:283),0,high?'ember':b.fire?'cinder':'brine',power);
+      const high=move==='ember';emit(b,e.x+e.face*41,floor-(high?161:45),e.face*(high?309:264),0,high?'ember':b.fire?'cinder':'brine',power);
       if(e.boss&&e.form>=1)emit(b,e.x+e.face*48,floor-143,e.face*247,0,'ember',power-3);
     }
-    e.rest=e.boss?(e.form===2?.65:1.02):.95;
+    e.rest=e.boss?(e.form===2?1.18:1.43):1.2;
     e.reel=e.boss?.52:.27;
   }
   b.sound(b.fire?'wood':'water');
@@ -75,8 +82,8 @@ export function tickFoes(b,dt){
     if(e.echo>0){
       e.echo-=dt;
       if(e.echo<=0&&!e.run){
-        if(e.move==='doubleDrum')drum(b,e,382);
-        if(e.move==='rush2'){e.face=b.playerX<e.x?-1:1;e.run=.46;}
+        e.move=e.move==='doubleDrum'?'drumEcho':'rushEcho';
+        e.face=b.playerX<e.x?-1:1;e.wind=e.tele=.76;
       }
     }
     if(e.tele>0){
@@ -85,18 +92,18 @@ export function tickFoes(b,dt){
       continue;
     }
     if(e.run>0){
-      e.x=clamp(e.x+e.face*(e.boss?451:e.kind===2?366:307)*dt,178,1920);
-      if(Math.abs(b.playerX-e.x)<(e.boss?78:54)&&b.lift<(e.boss?103:74))
-        b.hitPlayer(e.face,e.boss?16:10);
+      e.x=clamp(e.x+e.face*chargeSpeed(e)*Math.min(dt,e.run),178,1920);
+      if(Math.abs(b.playerX-e.x)<chargeRadius(e)&&b.lift<(e.boss?84:67))
+        b.hitPlayer(e.face,e.boss?12:8);
       e.run=Math.max(0,e.run-dt);
-      if(!e.run){e.rest=e.boss?1.2:1.06;e.reel=.45;}
+      if(!e.run){e.rest=e.boss?1.62:1.3;e.reel=.55;}
       continue;
     }
     e.rest=Math.max(0,e.rest-dt);e.reel=Math.max(0,e.reel-dt);
     const gap=b.playerX-e.x,d=Math.abs(gap);
     if(d<(e.boss?630:high?481:420)){
       e.face=gap<0?-1:1;
-      const range=e.boss?555:high?376:e.kind===1?266:e.kind===2?274:146;
+      const range=e.boss?448:high?346:e.kind===1?254:e.kind===2?262:146;
       if(d<range && !e.rest && !e.reel && e.echo<=0){
         e.move=nextMove(b,e);e.wind=e.tele=wind(e,e.move);
         if(e.move==='fall')e.marks=[clamp(b.playerX,190,1940),clamp(b.playerX+(b.walkSpeed<0?-126:126),190,1940)];
@@ -116,7 +123,7 @@ export function tickFoes(b,dt){
     p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
     if(p.type==='fall'&&p.y>=floor-7){
       b.sparkAt(p.x,floor-14,'#da7947',.42);
-      if(Math.abs(p.x-b.playerX)<48&&b.lift<62)b.hitPlayer(b.playerX<p.x?-1:1,p.power);
+      if(Math.abs(p.x-b.playerX)<39&&b.lift<55)b.hitPlayer(b.playerX<p.x?-1:1,p.power);
       return false;
     }
     if(p.reflected){

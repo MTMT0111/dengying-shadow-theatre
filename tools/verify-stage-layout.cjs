@@ -33,7 +33,14 @@ async function click(p,x,y){
       assert(Math.abs(2*geometry.y+geometry.height-height)<1);
       await click(page,430,758);
       await page.waitForFunction(()=>window.dengyingState().key==='xixiang'&&window.dengyingState().mode==='play');
-      await click(page,234,377);
+      const approach=await state(page);
+      await click(page,approach.focusX,approach.focusY);
+      await page.waitForFunction(()=>window.dengyingState().nearTarget);
+      const hint=(await state(page)).nearHint;
+      await click(page,hint.x+hint.w/2,hint.y+hint.h/2);
+      await page.waitForFunction(()=>window.dengyingState().phase==='ready');
+      const start=(await state(page)).buttons.ready[0];
+      await click(page,start.x+start.w/2,start.y+start.h/2);
       await page.waitForFunction(()=>window.dengyingState().phase==='play');
       await page.waitForFunction(()=>window.dengyingState().scoreTime>.3);
       const before=await state(page);
@@ -47,6 +54,7 @@ async function click(p,x,y){
       assert((await state(page)).scoreTime>paused.scoreTime+.05);
       await page.screenshot({path:path.join(directory,`xixiang-${width}-${height}.png`)});
       await page.keyboard.press('Backspace');
+      await page.getByRole('button',{name:'回到戏图',exact:true}).click();
       await page.waitForFunction(()=>window.dengyingState().mode==='map');
       // Existing save format must survive the layout/scene upgrade.
       await page.evaluate(()=>localStorage.setItem('dengying.seals.v1',JSON.stringify(['wjiapo','baishe','xixiang'])));

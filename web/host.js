@@ -2,6 +2,7 @@ import {prepareMap,prepareStage,img,sprite,background,puppet} from './art.js';
 import {createMap} from './map.js';
 import {createTheatre} from './theatre.js';
 import {StageSound} from './sound.js';
+import {createPauseMenu} from './pause-menu.js';
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), canvas=$('screen'), output=canvas.getContext('2d',{alpha:false});
@@ -22,9 +23,13 @@ let mode='loading',current='map',scene=null,map=null,act=0,paused=false,request=
 let pointer=null,askedFull=false,muted=read('dengying.muted.v1',false)===true;
 let previous=0,time=0,endTime=0;
 sound.mute(muted);
+const menu=createPauseMenu({
+  root:$('rest'),names,completed:seals,resume:()=>pause(false),
+  leave:()=>openMap(current),enter,restart:()=>enter(current)
+});
 
 function setMode(next){
-  mode=next;stage.dataset.mode=next;$('loading').hidden=next!=='loading';$('rest').hidden=!paused;
+  mode=next;stage.dataset.mode=next;$('loading').hidden=next!=='loading';$('menuToggle').hidden=next==='loading';
 }
 function cancelInput(){
   for(const code of keys)(mode==='map'?map:scene)?.key(code,false);
@@ -32,11 +37,19 @@ function cancelInput(){
 }
 function focusStage(){canvas.focus({preventScroll:true});}
 function pause(value){
-  if(mode!=='play'&&mode!=='map')return;
-  cancelInput();paused=value;sound.pause(value);$('rest').hidden=!value;focusStage();
+  if(!['play','map','end'].includes(mode))return;
+  cancelInput();paused=value;sound.pause(value);
+  $('menuToggle').setAttribute('aria-expanded',String(value));
+  if(value)menu.open(current);else{menu.close();focusStage();}
 }
+function requestExit(){
+  if(current==='map'||mode==='loading')return;
+  if(!paused)pause(true);
+  menu.exit();
+}
+$('menuToggle').onclick=()=>pause(!paused);
 function loading(key){
-  cancelInput();paused=false;sound.pause(false);current=key;scene=null;endTime=0;setMode('loading');
+  cancelInput();menu.close();paused=false;$('menuToggle').setAttribute('aria-expanded','false');sound.pause(false);current=key;stage.dataset.scene=key;scene=null;endTime=0;setMode('loading');
   $('loadBar').hidden=false;$('loadBar').value=0;$('retry').hidden=true;
   $('loadInk').style.backgroundImage=key==='map'?'none':'url("./assets/shadows/'+key+'.webp")';
   return ++request;
@@ -111,8 +124,11 @@ function input(code,down){
 window.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||mode==='loading')return;
   const k=e.code;
-  if(k==='Escape'||k==='KeyP'){e.preventDefault();if(!e.repeat)pause(!paused);return;}
-  if(k==='Backspace'){e.preventDefault();if(!e.repeat&&current!=='map')openMap(current);return;}
+  if(k==='KeyP'){e.preventDefault();if(!e.repeat)pause(!paused);return;}
+  if(k==='Backspace'){e.preventDefault();if(!e.repeat)requestExit();return;}
+  if(paused){menu.key(e);return;}
+  if(k==='Escape'){e.preventDefault();if(!e.repeat)pause(true);return;}
+  if(e.target instanceof HTMLButtonElement)return;
   if(k==='KeyM'){
     if(!e.repeat){muted=!muted;sound.mute(muted);save('dengying.muted.v1',muted);}return;
   }
@@ -123,11 +139,6 @@ window.addEventListener('keydown',e=>{
       else if(document.webkitFullscreenElement)document.webkitExitFullscreen();else void full();
     }return;
   }
-  if(paused){
-    if(!e.repeat&&['Space','Enter','KeyJ'].includes(k)){e.preventDefault();pause(false);}
-    if(!e.repeat&&k==='KeyR'&&mode==='play')enter(current);
-    return;
-  }
   if(mode==='end'){if(['Space','Enter','KeyJ'].includes(k)){e.preventDefault();if(!e.repeat)openMap(current);}return;}
   const tab=mode==='map'&&k==='Tab',digit=/^(Digit|Numpad)[1-7]$/.test(k);
   if(!tab&&!digit&&!controls.has(k))return;
@@ -135,12 +146,11 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{if(keys.has(e.code))input(e.code,false);});
 window.addEventListener('blur',cancelInput);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelInput();if(mode==='play')pause(true);}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelInput();if(mode==='play'&&!paused)pause(true);}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
-  if(e.button!==0||pointer!==null||mode==='loading')return;
+  if(e.button!==0||pointer!==null||mode==='loading'||paused)return;
   e.preventDefault();focusStage();void sound.unlock();
-  if(paused){pause(false);return;}
   if(mode==='end'){openMap(current);return;}
   pointer=e.pointerId;canvas.setPointerCapture(pointer);
   const [x,y]=coords(e);if(mode==='map')map.press(x,y,0);else scene.press(x,y,0);
@@ -171,5 +181,5 @@ function frame(now){
   else{ctx.fillStyle='#55452f';ctx.fillRect(0,0,1600,900);const paper=img('map');if(paper)ctx.drawImage(paper,0,0,1600,900);}
   requestAnimationFrame(frame);
 }
-window.dengyingState=()=>({...((mode==='map'?map:scene)?.getState()||{}),mode,key:current,ready:mode!=='loading',paused,seals:[...seals],act});
+window.dengyingState=()=>({...((mode==='map'?map:scene)?.getState()||{}),mode,key:current,ready:mode!=='loading',paused,menu:paused?menu.state():null,seals:[...seals],act});
 requestAnimationFrame(frame);void openMap();

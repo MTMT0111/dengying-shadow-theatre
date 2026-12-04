@@ -21,7 +21,7 @@ export class Battle extends Stage{
     this.dodgeCD=this.skillCD=0;this.ward=.85;this.crouch=false;this.combo=0;this.chain=0;
     this.swing??=0;this.maxHp=100;this.hp=this.act?Math.min(this.maxHp,this.hp+35):this.maxHp;this.hpLag=this.hp;
     this.energy=this.act?Math.min(100,this.energy+18):52;this.cost=this.fire?37:34;
-    this.stats??={defeated:0,hits:0,power:0,dodges:0,clean:0,blocks:0,rescues:0,reflections:0,seals:0,shells:0,attacks:0,bossForms:[]};
+    this.stats??={defeated:0,hits:0,power:0,dodges:0,clean:0,blocks:0,rescues:0,reflections:0,seals:0,shells:0,attacks:0,breaksByHits:0,breaksByCrests:0,bossForms:[]};
     this.lastWalk=0;this.heldTarget=null;this.sweepDir=1;
     this.phaseTo(0,'fight',directions[Number(this.fire)][this.act]);this.focusAt();
   }
@@ -43,25 +43,32 @@ export class Battle extends Stage{
   spawnNext(){
     this.wave=1;this.shots=[];this.queue=null;this.heldTarget=null;this.foes=makeWave(this,1);
     const boss=this.foes.find(e=>e.boss);
-    if(boss){this.stats.bossForms.push(1);this.energy=Math.min(100,this.energy+20);}
+    if(boss){
+      this.stats.bossForms.push(1);this.energy=Math.min(100,this.energy+20);
+      this.hp=Math.min(this.maxHp,this.hp+15);this.hpLag=Math.max(this.hpLag,this.hp);
+      this.sparkAt(this.playerX,floor-115,jade,.72);
+    }
     this.phaseTo(2,'fight',boss?directions[Number(this.fire)][2]:this.fire?'第二阵已到。看地上火线起跳，芭蕉风可将飞焰推回敌阵。':'水纹分开，第二阵从右岸过来。绕出前钳，再将飞圈掷回潮心。');
     this.sound('gong');this.focusAt();
   }
   bossCounter(e){
     this.queue=this.heldTarget=null;this.shots=[];this.spell=null;
+    e.guard=3;
     // A real pair of scenery targets, in order. The boss keeps performing the new pattern.
     // The first lies on the quieter side of the stage, drawing the next crossing through the fight.
     const farLeft=this.playerX>1050;
-    const side=farLeft?[610,1585]:[1670,695];
+    const side=farLeft?[785,1440]:[1510,815];
     this.seals=side.map((x,i)=>({id:'counter'+e.form+'-'+i,x,y:floor-(i===e.form%2?282:135),
       hp:1,high:i===e.form%2,visible:true,clock:i*1.67}));
     const msg=this.fire?e.form===1?'牛王引来两处地火。循亮起次序扑灭火芯，再趁收招近身。':'牛王踏出连焰。先破远处风眼，再回身挑开另一处。':
       e.form===1?'双潮鼓合。先循岸边金眼解第一道，再折返破里眼。':'鼓甲再合。空中的眼要跳起套，另一道随后显形。';
     this.phaseTo(2,'counter',msg);this.sparkAt(e.x,e.y-e.h*.62,gold,.63);this.focusAt();
   }
-  counterBroken(){
-    this.seals=[];const e=this.boss;if(e){e.armour=0;e.run=e.tele=e.echo=0;e.reel=1.55;e.rest=1.58;}
-    this.sound('gong');this.phaseTo(2,'fight',this.fire?'风眼已灭，牛王失势。贴身接棍或借扇追击。':'双眼相合，鼓龟露出背鼓。此时飞圈和混天绫打得最重。');this.focusAt();
+  counterBroken(byHits=false){
+    this.stats[byHits?'breaksByHits':'breaksByCrests']++;
+    this.seals=[];const e=this.boss;if(e){e.guard=e.armour=0;e.run=e.tele=e.echo=0;e.reel=1.95;e.rest=2.05;}
+    const opening=byHits?'连击破护，趁敌收势追击。':this.fire?'风眼已灭，牛王失势。贴身接棍或借扇追击。':'双眼相合，鼓龟露出背鼓。此时飞圈和混天绫打得最重。';
+    this.sound('gong');this.phaseTo(2,'fight',opening);this.focusAt();
   }
   openGate(){
     this.open=true;this.shots=[];this.queue=null;this.heldTarget=null;this.goal=null;
@@ -71,12 +78,18 @@ export class Battle extends Stage{
   get boss(){return this.foes.find(e=>e.boss&&e.hp);}
   get targetText(){
     if(this.outcome!=='active')return '';
-    if(this.open)return this.fire?'往右收扇':'往右收圈';
+    if(this.open){
+      if(Math.abs(this.playerX-gateX)<153)return this.fire?'点扇或按 J 收阵':'点圈或按 J 收阵';
+      return this.fire?'到右侧收芭蕉扇　→':'到右侧收乾坤圈　→';
+    }
     if(this.phase==='crests'||this.phase==='counter'){
       const seal=this.seals.find(s=>s.hp);
-      return seal?(seal.high?'跃起':'近身')+(this.fire?'破火印':'套潮眼')+'　'+(2-this.seals.filter(s=>s.hp).length)+'/2':'';
+      if(!seal)return '';
+      const aim=(seal.high?'跃起':'近身')+(this.fire?'破火印':'套潮眼');
+      return this.phase==='counter'?aim+'，或连击破护':aim+'　'+(2-this.seals.filter(s=>s.hp).length)+'/2';
     }
     if(this.boss)return this.fire?'降伏赤焰牛王':'降伏震海鼓龟';
+    if(this.act===0&&!this.stats.defeated&&this.age<6)return this.fire?'击退山妖　点敌交手，长按出招':'击退海妖　点敌交手，长按出招';
     return (this.fire?'击退山妖':'击退海妖')+'　'+(this.foes.length-this.alive().length)+'/'+this.foes.length;
   }
   retry(){
@@ -135,7 +148,8 @@ export class Battle extends Stage{
     if(this.open&&Math.abs(world-gateX)<158&&y>367&&y<floor+43){
       this.queue={gate:true,x:gateX};this.driveQueue();return;
     }
-    const hit=this.subjects().filter(e=>Math.abs(world-e.x)<(e.h?Math.max(64,e.h*.41):67)&&
+    const targets=this.phase==='counter'?[...this.subjects(),this.boss]:this.subjects();
+    const hit=targets.filter(e=>e&&Math.abs(world-e.x)<(e.h?Math.max(64,e.h*.41):67)&&
       y>e.y-(e.h?e.h+33:61)&&y<e.y+(e.h?24:60)).sort((a,b)=>Math.abs(a.x-world)-Math.abs(b.x-world))[0];
     if(hit){this.queue=hit;this.heldTarget=hit;this.driveQueue();return;}
     this.queue=null;this.heldTarget=null;
@@ -180,9 +194,14 @@ export class Battle extends Stage{
   sparkAt(x,y,tone,life=.31){this.particles.push({x,y,tone,t:life,life});}
   damage(e,amount,tag,type){
     if(!e.hp||e.tags.has(tag))return;e.tags.add(tag);
-    if(e.boss&&this.phase==='counter'){this.sparkAt(e.x,e.y-e.h*.53,gold,.23);return;}
     let actual=amount;
-    if(e.armour){
+    if(e.boss&&e.guard){
+      // The seals expose a long opening. Every real weapon contact can also chip the guard and HP.
+      actual=Math.max(1,Math.round(amount*.30));
+      e.guard=Math.max(0,e.guard-(type==='skill'||type==='heavy'?2:1));
+      this.sparkAt(e.x,e.y-e.h*.53,gold,.36);
+      if(!e.guard||actual>=e.hp)this.counterBroken(true);
+    }else if(e.armour){
       const breaks=type==='skill'?e.armour:type==='heavy'?2:1;
       e.armour=Math.max(0,e.armour-breaks);actual=Math.max(2,Math.round(actual*(e.armour?.38:.77)));
       if(!e.armour){this.stats.shells++;e.reel=.60;this.sound('coin');}
@@ -205,7 +224,7 @@ export class Battle extends Stage{
     if(!e.hp){
       e.tele=e.run=e.echo=0;this.stats.defeated++;this.energy=Math.min(100,this.energy+6);
       this.departures.push({key:e.key,x:e.x,y:e.y,h:e.h,face:e.face,dir:Math.sign(e.x-this.playerX)||this.face,
-        life:e.boss?1.12:.74,t:0,boss:e.boss});this.sound(e.boss?'gong':'light');
+        life:e.boss?1.12:.74,started:this.time,boss:e.boss});this.sound(e.boss?'gong':'light');
     }
     else this.sound(type==='skill'?'light':'wood');
   }
@@ -241,11 +260,14 @@ export class Battle extends Stage{
       const span=Math.sin(Math.PI*r.t),back=clamp((r.t-.49)/.51,0,1),h=this.hand();
       r.x=r.ox+r.dir*379*span+(h.x+this.slowCamera-r.ox)*back;r.y=r.oy-35*span+(h.y-r.oy)*back;
       const returning=r.t>=.56,tag='r'+r.seq+(returning?'b':'a');
+      // The opening arm sweep reaches contacts between the shoulder and the thrown ring.
+      const start=r.t<.14?r.ox-r.dir*86:r.x,lo=Math.min(start,r.x),hi=Math.max(start,r.x);
       for(const e of this.foes){
-        if(Math.abs(e.x-r.x)<39+e.h*.17&&r.y>e.y-e.h-18&&r.y<e.y+12)
+        const reach=39+e.h*.17;
+        if(e.x>lo-reach&&e.x<hi+reach&&r.y>e.y-e.h-18&&r.y<e.y+12)
           this.damage(e,returning?3:6,tag,'basic');
       }
-      for(const s of this.seals)if(Math.abs(s.x-r.x)<49)this.hitCrest(s,'basic',r.y,63);
+      for(const s of this.seals)if(s.x>lo-55&&s.x<hi+55)this.hitCrest(s,'basic',r.y,70);
       if(r.t>=1)this.flying=null;
     }
     if(this.fire&&this.basicActive&&this.attack>.07&&this.attack<.34){
@@ -280,7 +302,7 @@ export class Battle extends Stage{
   }
   tick(dt,held){
     this.hpLag=toward(this.hpLag,this.hp,dt*32);this.particles=this.particles.filter(q=>(q.t-=dt)>0);
-    this.departures=this.departures.filter(e=>(e.t+=dt)<e.life);
+    this.departures=this.departures.filter(e=>this.time-e.started<e.life);
     this.impact=Math.max(0,this.impact-dt);
     if(this.outcome==='defeat'){this.lift=Math.max(0,this.lift-370*dt);return;}
     this.skillCD=Math.max(0,this.skillCD-dt);this.dodgeCD=Math.max(0,this.dodgeCD-dt);
@@ -315,7 +337,7 @@ export class Battle extends Stage{
   detail(){
     return {foes:this.foes.map(e=>({id:e.id,key:e.key,name:e.name,screenX:this.screen(e.x),
       centerY:e.y-e.h*.5,hp:e.hp,maxHp:e.max,armour:e.armour,boss:e.boss,form:e.form+1,
-      tell:e.tele>0?e.move:null,windup:e.tele>0?1-e.tele/e.wind:0,charging:e.run>0})),crests:this.seals.map(s=>({id:s.id,x:this.screen(s.x),y:s.y,high:s.high,alive:!!s.hp,open:s.visible})),
+      guard:e.guard,tell:e.tele>0?e.move:null,windup:e.tele>0?1-e.tele/e.wind:0,charging:e.run>0})),crests:this.seals.map(s=>({id:s.id,x:this.screen(s.x),y:s.y,high:s.high,alive:!!s.hp,open:s.visible})),
       hp:this.hp,maxHp:this.maxHp,energy:this.energy,skillCost:this.cost,skillCooldown:this.skillCD,dodgeCooldown:this.dodgeCD,
       lift:this.lift,facing:this.face,defeated:this.stats.defeated,hits:this.stats.hits,open:this.open,wave:this.wave,
       bossPhase:this.boss?this.boss.form+1:0,outcome:this.outcome,retryReady:this.outcome==='defeat'&&this.age>=.65,
@@ -330,7 +352,7 @@ export class Battle extends Stage{
         if(this.fire)path(c,[[xx-15,floor],[xx-13,floor-amp*.47],[xx+8,floor-amp],[xx+17,floor-14],[xx+13,floor]],'#c75f3998',gold,2);
         else curve(c,[xx-15,floor],[xx-43,floor-amp*.81],[xx+27,floor-amp],[xx+24,floor-amp*.5],jade,6);
       }
-      if(this.open){this.partner(c,1915);if(this.fire)fan(c,gate,552,1,.83);else light(c,gate,546,35,this.time,cream);}
+      if(this.open){this.partner(c,1915);if(this.fire)fan(c,gate,552,1,.83);else{ring(c,gate,546,this.time*.28);light(c,gate,546,35,this.time,cream);}}
     }
     if(this.phase==='crests'||this.phase==='counter'){
       for(const s of this.seals)if(s.hp){

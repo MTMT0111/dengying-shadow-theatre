@@ -1,220 +1,706 @@
-import {Stage,actionKeys,horizontal,vertical} from './theatre-base.js';
-import {pt,oval,glint,clamp,toward,book,cream} from './theatre-ink.js';
-import {libretti,poems} from './story-libretto.js';
-import {sheet,layoutSheet,prop,goldenVeil,monk,pairedWings} from './story-paint.js';
+import { Stage, actionKeys, vertical } from './theatre-base.js';
+import { pt, oval, clamp, toward, book, line, curve, leaf, path } from './theatre-ink.js';
+import { libretti, poems, stations } from './story-libretto.js';
+import { drawDialogue, drawTask, cueAt, prop, goldenVeil, monk, pairedWings } from './story-paint.js';
 
-const floorLines={liangzhu:[710,716,696],wjiapo:[727,720,684],baishe:[729,701,730]};
-const places={
-  liangzhu:[[529,945],[378,783],[652,923]],
-  wjiapo:[[530,1054],[437,922],[552,866]],
-  baishe:[[435,865],[402,1040],[455,895]]
+const floorLines = { liangzhu: [710, 716, 696], wjiapo: [727, 720, 684], baishe: [729, 701, 730] };
+const places = {
+  liangzhu: [
+    [381, 790],
+    [348, 845],
+    [372, 1030]
+  ],
+  wjiapo: [
+    [414, 975],
+    [403, 1060],
+    [397, 930]
+  ],
+  baishe: [
+    [390, 724],
+    [379, 1060],
+    [365, 1040]
+  ]
 };
-const smallSteps={book:'到书案前',willow:'并肩到柳下',basket:'提篮回窑',sleeve:'接过旧袖',hearth:'移到灶边',blossom:'把书放在花间',stela:'走到石灯旁',hand:'扶她过桥'};
-const doors=[706,968,1222];
-const read=(line,flags)=>typeof line==='function'?line(flags):line;
-const gesture=['sleeve','identify','clear','home','after','sky','vow','hands','shield'];
-
-export class Story extends Stage{
-  begin(){
-    this.flags??={};this.history??=[];this.poetry??=[];this.mistakes??=0;
-    this.barrierMisses??=0;this.passed??=0;this.lookups??=0;
-    const [hero,mate]=places[this.id][this.act];
-    this.playerX=hero;this.mateX=mate;this.mateStride=0;this.mateSpeed=0;
-    this.slowCamera=0;this.depth=0;this.face=1;this.stride=0;this.walkSpeed=0;this.goal=null;
-    this.boxes=[];this.pendingWalk=false;this.beat=0;this.verseState='';this.wingTime=null;
+const doors = [780, 1015, 1270];
+const itemHeight = {
+  book: 83,
+  willow: 71,
+  blossom: 34,
+  flowers: 40,
+  basket: 37,
+  sleeve: 26,
+  hearth: 20,
+  stela: 76,
+  reeds: 64,
+  letter: 31,
+  tracks: 12,
+  needle: 20,
+  silk: 38,
+  door: 120,
+  table: 49,
+  mate: 177,
+  monk: 156
+};
+const read = (line, flags) => (typeof line === 'function' ? line(flags) : line);
+const characterCount = (s) => [...s].length;
+const textLength = (card) => characterCount(card.quote || '') + characterCount(card.text);
+function passages(text, limit) {
+  const sentences = text.match(/[^，。！？；、…]+[，。！？；、…]*|[，。！？；、…]+/gu) || [text];
+  const result = [];
+  let row = '';
+  for (const part of sentences) {
+    if (row && characterCount(row + part) > limit) {
+      result.push(row);
+      row = '';
+    }
+    row += part;
+    while (characterCount(row) > limit) {
+      result.push([...row].slice(0, limit).join(''));
+      row = [...row].slice(limit).join('');
+    }
+  }
+  if (row) result.push(row);
+  return result.length ? result : [''];
+}
+function smallProp(c, kind, x, y, t) {
+  switch (kind) {
+    case 'flowers':
+    case 'blossom':
+      prop(c, 'blossom', x, y, t);
+      break;
+    case 'letter':
+      path(
+        c,
+        [
+          [x - 25, y - 15],
+          [x + 19, y - 22],
+          [x + 27, y + 1],
+          [x - 17, y + 10]
+        ],
+        '#e4d2aa',
+        '#6d503e',
+        2
+      );
+      line(c, x - 16, y - 10, x + 18, y - 16, '#9b6450', 1.5);
+      line(c, x - 14, y - 5, x + 12, y - 10, '#9b6450', 1.3);
+      break;
+    case 'tracks':
+      for (let n = 0; n < 4; n++) {
+        const a = x - 25 + n * 14,
+          b = y + (n % 2) * 4;
+        curve(c, [a - 4, b - 2], [a - 8, b + 9], [a + 7, b + 9], [a + 6, b - 2], '#67513c', 2.8);
+      }
+      line(c, x + 24, y - 2, x + 21, y - 62, '#77563e', 5);
+      break;
+    case 'needle':
+    case 'silk':
+      if (kind === 'needle') prop(c, 'sleeve', x, y, t);
+      else {
+        curve(c, [x - 31, y - 13], [x - 17, y - 49], [x + 5, y + 2], [x + 32, y - 29], '#666f67', 6);
+        curve(c, [x - 31, y - 13], [x - 17, y - 49], [x + 5, y + 2], [x + 32, y - 29], '#f0e7cf', 4);
+      }
+      break;
+    case 'reeds':
+      for (let n = 0; n < 5; n++) {
+        const a = x + n * 6 - 12;
+        curve(c, [a, y], [a + 1, y - 28], [a + 18, y - 42], [a + 16, y - 59 + (n % 3) * 7], '#687b55', 2);
+        leaf(c, a + 7, y - 32 + (n % 3) * 5, 0.6, n % 2 ? 1 : -1);
+      }
+      break;
+    case 'table':
+      prop(c, 'book', x, y, t);
+      prop(c, 'hearth', x - 15, y - 65, t);
+      break;
+    case 'door':
+      line(c, x - 21, y, x - 21, y - 103, '#674836', 5);
+      line(c, x + 17, y, x + 17, y - 104, '#674836', 5);
+      path(
+        c,
+        [
+          [x - 25, y - 103],
+          [x - 13, y - 114],
+          [x + 13, y - 114],
+          [x + 22, y - 103]
+        ],
+        '#a17b54',
+        '#674836',
+        2
+      );
+      break;
+    case 'mate':
+    case 'monk':
+      break;
+    default:
+      prop(c, kind, x, y, t);
+      break;
+  }
+}
+export class Story extends Stage {
+  begin() {
+    this.flags ??= {};
+    this.log ??= [];
+    this.poetry ??= [];
+    this.mistakes ??= 0;
+    this.barrierMisses ??= 0;
+    this.passed ??= 0;
+    this.inventory ??= new Set();
+    this.actions ??= [];
+    [this.playerX, this.mateX] = places[this.id][this.act];
+    this.mateStride = 0;
+    this.mateSpeed = 0;
+    this.depth = 0;
+    this.face = 1;
+    this.stride = 0;
+    this.walkSpeed = 0;
+    this.goal = null;
+    this.slowCamera = 0;
+    this.boxes = [];
+    this.beat = 0;
+    this.wingTime = null;
+    this.actualTravel = 0;
+    this.gate = 0;
+    this.cool = 0;
+    this.toast = '';
+    this.toastLife = 0;
+    this.inputStyle ??= 'keyboard';
     this.goto('start');
   }
-  get scene(){return libretti[this.id][this.act];}
-  get node(){return this.scene[this.nodeId];}
-  get lane(){return floorLines[this.id][this.act];}
-  get gateOpen(){return .5+.5*Math.cos(this.age*3.05-this.gate*.92);}
-  goto(id){
-    if(id==='@end'){this.actEnd('',this.id==='liangzhu'&&this.act===2?1.65:.85);return;}
-    if(!this.scene[id])throw new Error('缺少戏节 '+id);
-    this.nodeId=id;const n=this.node;
-    this.phaseTo(this.beat++,id,'');this.choice=0;this.boxes=[];this.picked=-1;
-    this.pendingWalk=false;this.lineOverride='';this.verseState='';this.walkSpeed=0;
-    this.goal=null;this.stepToward=null;this.touchWalking=false;this.gate=0;this.gateWait=false;
-    if(n.kind==='verse'){this.verseState='ask';this.lookups++;}
-    if(n.effect==='butterflies'&&this.wingTime===null)this.wingTime=this.time;
-    this.flashHand=.65;
-    this.word=this.card().text;this.api.hint?.(this.word);
+  get scene() {
+    return libretti[this.id][this.act];
+  }
+  get node() {
+    return this.scene[this.nodeId];
+  }
+  get lane() {
+    return floorLines[this.id][this.act];
+  }
+  get gateOpen() {
+    return 0.5 + 0.5 * Math.cos(this.time * 2.6 - this.gate * 0.91);
+  }
+  get barrier() {
+    return this.node?.kind === 'barrier';
+  }
+  goto(id) {
+    this.logOffset = 0;
+    this.goal = null;
+    this.boxes = [];
+    this.suspended = false;
+    this.questDone = false;
+    if (id === '@end') {
+      this.mode = 'curtain';
+      this.actEnd('', this.id === 'liangzhu' && this.act === 2 ? 1.65 : 0.8);
+      return;
+    }
+    this.nodeId = id;
+    if (!this.node) throw new Error('缺少戏节 ' + id);
+    this.phaseTo(this.beat++, id, '');
+    this.choice = 0;
+    this.picked = -1;
+    this.verseState = this.node.kind === 'verse' ? 'ask' : '';
+    this.quest = stations[this.id][this.act][id] ?? null;
+    if (this.barrier) {
+      this.gate = 0;
+      this.activateGate();
+      return;
+    }
+    if (this.quest) {
+      this.mode = 'explore';
+      this.anchor = { ...this.quest, approachSide: this.playerX <= this.quest.x ? -1 : 1 };
+      if (this.quest.prop === 'monk') this.monkX = this.quest.x;
+      this.note(this.quest.objective);
+      this.focusTarget();
+      return;
+    }
+    if (!this.anchor) this.anchor = { prop: 'mate', x: this.mateX, objective: '与同伴交谈', verb: '交谈' };
+    this.open();
+  }
+  activateGate() {
+    this.mode = 'explore';
+    this.anchor = {
+      prop: 'light',
+      x: doors[this.gate],
+      objective: ['候第一道钵光收起，跨过去', '穿过第二道钵光', '穿过最后一道钵光，接应素贞'][this.gate],
+      verb: '穿过钵光'
+    };
+    this.note(this.anchor.objective);
     this.focusTarget();
   }
-  focusTarget(){
-    const n=this.node;
-    const tx=n.kind==='walk'?n.x:n.kind==='barrier'?doors[this.gate]:this.mateX;
-    this.focus=pt(tx,this.lane-(n.kind==='barrier'?82:n.kind==='walk'?33:178));
+  note(text) {
+    this.word = text;
+    this.api.hint?.(text);
   }
-  card(){
-    const n=this.node;
-    if(n.kind==='verse'){
-      const v=poems[n.index];
-      if(this.verseState==='paired')return {who:'祝英台',source:v.source,quote:v.first+'，'+v.last+'。',text:v.reply,options:['听她说下去']};
-      if(this.verseState==='retry')return {who:'祝英台',quote:v.first+'，……',text:v.hint,options:v.options};
-      return {who:'祝英台',source:v.source,quote:v.first+'，……',text:'梁兄，你来接下句。',options:v.options};
-    }
-    if(n.kind==='walk')return {who:n.who,text:read(n.text,this.flags),options:[smallSteps[n.prop]]};
-    if(n.kind==='barrier'){
-      const sentence=this.lineOverride||(this.gate===0?n.text:this.gate===1?'一重已过。前面的钵影又落下来了。':'最后一道了。娘子，等我。');
-      return {who:n.who,text:sentence,options:[this.gateWait?'等光收，再迈步':'趁钵光收起，迈步']};
-    }
-    return {who:n.who,text:read(n.text,this.flags),options:n.options.map(o=>o.label)};
+  focusTarget() {
+    this.focus = pt(this.anchor.x, this.lane - (itemHeight[this.anchor.prop] ?? 81));
   }
-  choose(index){
-    const n=this.node,choices=this.card().options;
-    if(index<0||index>=choices.length||this.transition||this.done)return;
-    this.choice=index;this.picked=index;this.flashHand=.75;
-    if(n.kind==='walk'){this.walkTo(n.x);return;}
-    if(n.kind==='barrier'){this.walkTo(doors[this.gate]);return;}
-    if(n.kind==='verse'){
-      const v=poems[n.index];
-      if(this.verseState==='paired'){this.goto(n.to);return;}
-      if(v.options[index]!==v.last){
-        this.mistakes++;this.verseState='retry';this.sound('wood');this.lineChanged();
+  get markX() {
+    if (this.anchor.prop === 'mate' || this.anchor.prop === 'monk')
+      return this.anchor.x + (this.anchor.approachSide || -1) * 140;
+    return this.anchor.x;
+  }
+  get inReach() {
+    return Math.abs(this.playerX - this.markX) < 84;
+  }
+  get canAct() {
+    if (!this.inReach || this.mode !== 'explore') return false;
+    if (this.anchor.prop === 'mate' && Math.abs(this.mateX - this.anchor.x) > 47) return false;
+    if (this.anchor.escort && this.anchor.prop !== 'mate' && Math.abs(this.playerX - this.mateX) > 202)
+      return false;
+    return true;
+  }
+  notice(msg) {
+    this.toast = msg;
+    this.toastLife = 1.8;
+  }
+  interact() {
+    if (!this.canAct) {
+      if (this.inReach) this.notice('等同伴走到身边');
+      return;
+    }
+    this.walkSpeed = 0;
+    this.goal = null;
+    this.flashHand = 0.9;
+    if (this.barrier) {
+      if (this.cool > 0) return;
+      if (this.gateOpen < 0.46) {
+        this.barrierMisses++;
+        this.cool = 0.25;
+        this.notice('钵光尚亮，等金线收短');
+        this.sound('wood');
         return;
       }
-      this.verseState='paired';this.poetry.push(n.index);this.sound('qin'+(n.index%4));
-      this.history.push(['poem',v.first+'，'+v.last+'。']);this.choice=0;this.lineChanged();return;
+      this.passed++;
+      this.actions.push('穿过钵光');
+      this.sound('water');
+      this.playerX = Math.max(this.playerX, this.anchor.x + 24);
+      if (++this.gate === doors.length) this.goto(this.node.to);
+      else this.activateGate();
+      return;
     }
-    const o=n.options[index];
-    if(o.set)Object.assign(this.flags,o.set);
-    this.history.push([this.nodeId,o.label]);this.sound('wood');
-    this.goto(o.to);
-  }
-  lineChanged(){
-    this.boxes=[];this.word=this.card().text;this.api.hint?.(this.word);
-  }
-  walkTo(x){
-    this.pendingWalk=true;
-    if(Math.abs(x-this.playerX)<66){this.arrive();return;}
-    this.go(x-36);this.stepToward=x;
-  }
-  arrive(){
-    const n=this.node;this.pendingWalk=false;this.goal=null;this.stepToward=null;
-    if(n.kind==='walk'){this.flashHand=.85;this.sound(n.prop==='stela'?'light':'wood');this.goto(n.to);return;}
-    if(n.kind!=='barrier')return;
-    if(this.gateOpen<.46){
-      this.lineOverride='金钵还亮着。等它的金线收短，再跨过去。';this.gateWait=true;this.barrierMisses++;
-      this.sound('wood');this.lineChanged();return;
+    if (!this.questDone && this.quest) {
+      if (this.quest.give && !this.inventory.has(this.quest.give))
+        throw new Error('缺少戏中物件 ' + this.quest.give);
+      if (this.quest.give) this.inventory.delete(this.quest.give);
+      if (this.quest.take) this.inventory.add(this.quest.take);
+      this.actions.push(this.quest.verb);
+      this.questDone = true;
+      this.sound(this.quest.take ? 'light' : 'wood');
     }
-    this.gate++;this.passed++;this.gateWait=false;this.lineOverride='';this.flashHand=.85;this.sound('water');
-    this.playerX+=48;this.goal=null;
-    if(this.gate===doors.length){this.goto(n.to);return;}
-    this.lineChanged();this.focusTarget();
+    if (this.suspended) {
+      this.mode = 'dialogue';
+      this.suspended = false;
+      this.logOffset = 0;
+      return;
+    }
+    this.open();
   }
-  edge(code){
-    const digit=/^(?:Digit|Numpad)([1-3])$/.exec(code);
-    if(digit){this.choose(Number(digit[1])-1);return;}
-    const free=this.node.kind==='walk'||this.node.kind==='barrier',length=this.card().options.length;
-    if(!free&&length>1){
-      const previous=['ArrowLeft','ArrowUp','KeyA','KeyW'].includes(code);
-      const next=['ArrowRight','ArrowDown','KeyD','KeyS'].includes(code);
-      if(previous||next){
-        this.choice=(this.choice+(previous?-1:1)+length)%length;this.sound('qin0');return;
+  script() {
+    const n = this.node;
+    if (n.kind === 'verse') {
+      const v = poems[n.index];
+      if (this.verseState === 'paired')
+        return {
+          who: '祝英台',
+          source: v.source,
+          quote: v.first + '，' + v.last + '。',
+          text: v.reply,
+          options: ['下一句']
+        };
+      return {
+        who: '祝英台',
+        source: v.source,
+        quote: v.first + '，',
+        text: this.verseState === 'retry' ? v.hint : '梁兄，请续下句。',
+        options: v.options
+      };
+    }
+    return {
+      who: n.who,
+      text: read(n.text, this.flags),
+      vertical: ['identify', 'own', 'clear', 'sky', 'after'].includes(this.nodeId),
+      options: n.options?.map((o) => o.label) || ['继续']
+    };
+  }
+  open() {
+    this.mode = 'dialogue';
+    this.boxes = [];
+    this.logOffset = 0;
+    this.page = 0;
+    this.choice = 0;
+    this.flashHand = 0.78;
+    const src = this.script();
+    this.lines = passages(src.text, src.vertical ? 14 : 26);
+    this.source = src;
+    this.resetInk();
+    if (this.node.effect === 'butterflies' && this.wingTime === null) this.wingTime = this.time;
+  }
+  resetInk() {
+    this.ink = 0;
+    this.note(this.card().text);
+  }
+  card() {
+    if (this.logOffset) return this.log[this.log.length - this.logOffset];
+    const final = this.page === this.lines.length - 1;
+    return {
+      who: this.source.who,
+      quote: this.page === 0 ? this.source.quote : '',
+      source: this.page === 0 ? this.source.source : '',
+      vertical: this.source.vertical,
+      text: this.lines[this.page],
+      options: final ? this.source.options : ['继续']
+    };
+  }
+  archive() {
+    const entry = this.card();
+    this.log.push({ ...entry, options: [] });
+  }
+  ready() {
+    return this.ink >= textLength(this.card());
+  }
+  next(index) {
+    if (this.mode !== 'dialogue') return;
+    if (this.logOffset) {
+      this.logOffset = 0;
+      return;
+    }
+    if (!this.ready()) {
+      this.ink = textLength(this.card());
+      return;
+    }
+    if (this.page < this.lines.length - 1) {
+      this.archive();
+      this.page++;
+      this.resetInk();
+      return;
+    }
+    const n = this.node;
+    if (n.kind === 'verse') {
+      const v = poems[n.index];
+      if (this.verseState === 'paired') {
+        this.archive();
+        this.goto(n.to);
+        return;
       }
+      if (!Number.isInteger(index) || index < 0 || index >= v.options.length) return;
+      this.archive();
+      if (v.options[index] !== v.last) {
+        this.mistakes++;
+        this.verseState = 'retry';
+        this.sound('wood');
+      } else {
+        this.verseState = 'paired';
+        this.poetry.push(n.index);
+        this.sound('qin' + (n.index % 4));
+      }
+      this.open();
+      return;
     }
-    if(actionKeys.includes(code))this.choose(this.choice);
+    if (n.kind === 'walk') {
+      this.archive();
+      this.goto(n.to);
+      return;
+    }
+    const selected = n.options[index];
+    if (!selected) return;
+    this.archive();
+    if (selected.set) Object.assign(this.flags, selected.set);
+    this.sound('wood');
+    this.goto(selected.to);
   }
-  down(x,y){
-    if(!this.boxes.length&&this.paintContext)this.boxes=layoutSheet(this.paintContext,this.card()).buttons;
-    const i=this.boxes.findIndex(b=>x>=b.x-2&&x<=b.x+b.w+2&&y>=b.y-5&&y<=b.y+b.h+5);
-    if(i>=0){this.choose(i);return;}
-    const n=this.node;
-    if(n.kind!=='walk'&&n.kind!=='barrier')return;
-    const wx=x+this.slowCamera,target=n.kind==='walk'?n.x:doors[this.gate];
-    if(Math.abs(wx-target)<140&&y>this.lane-240&&y<this.lane+115){this.walkTo(target);return;}
-    if(y>this.lane-155&&y<this.lane+130){
-      this.pendingWalk=false;this.go(wx);this.depth=toward(this.depth,clamp(y-this.lane,-11,12),7);
-    }
+  previous() {
+    if (this.log.length) this.logOffset = Math.min(this.log.length, this.logOffset + 1);
   }
-  cancelAction(){this.pendingWalk=false;this.goal=null;}
-  tick(dt,held){
-    this.flashHand=Math.max(0,this.flashHand-dt);
-    const n=this.node,free=n.kind==='walk'||n.kind==='barrier';
-    if(free){
-      if(horizontal(held)){this.pendingWalk=false;this.goal=null;}
-      const old=this.playerX;
-      this.walk(dt,held,n.kind==='barrier'?239:249);
-      if(n.kind==='barrier'&&this.playerX>doors[this.gate]-14){this.playerX=doors[this.gate]-14;this.walkSpeed=(this.playerX-old)/dt;}
-      this.depth=clamp(this.depth+vertical(held)*dt*62,-11,12);
-      if(this.pendingWalk&&Math.abs((n.kind==='walk'?n.x:doors[this.gate])-this.playerX)<65){this.arrive();return;}
-    }else{
-      this.depth=toward(this.depth,0,35*dt);this.walkSpeed=0;
-      this.slowCamera=toward(this.slowCamera,clamp(this.playerX-705,0,450),365*dt);
-    }
-    const prev=this.mateX;
-    if(n.together) this.mateX=toward(this.mateX,this.playerX+121,245*dt);
-    else if(n.kind==='barrier')this.mateX=toward(this.mateX,1440,130*dt);
-    else if(['identify','home','clear','after','lend','goodbye','sky','hand','shield'].includes(this.nodeId)){
-      this.mateX=toward(this.mateX,this.playerX+156,235*dt);
-    }
-    this.mateSpeed=(this.mateX-prev)/dt;this.mateStride+=Math.abs(this.mateX-prev)*.026;
-    if(!free)this.face=this.mateX<this.playerX?-1:1;
+  leave() {
+    this.logOffset = 0;
+    this.mode = 'explore';
+    this.suspended = true;
+    this.goal = null;
+    this.boxes = [];
+    if (!this.quest) this.anchor = { ...this.anchor, x: this.anchor.prop === 'mate' ? this.mateX : this.anchor.x };
+    this.note('回到' + (this.anchor.prop === 'mate' ? '同伴' : '刚才的位置') + '，继续交谈');
     this.focusTarget();
   }
-  drawActor(c,who,foot,y,h,reach=0,alpha=1){
-    const player=who==='hero',x=this.screen(foot),f=player?this.face:(this.playerX<foot?-1:1);
-    const speed=player?this.walkSpeed:this.mateSpeed,stride=player?this.stride:this.mateStride;
-    const dip=this.node.effect==='bow'&&!player?Math.sin(Math.min(1,this.age/1.6)*Math.PI)*7:0;
-    const pulse=Math.sin(this.time*1.6+(player ? .8 : 0))*2,step=Math.sin(stride)*Math.min(1,Math.abs(speed)/165);
-    const lean=clamp((player?speed:0)*.007,-2.1,2.1)+dip;
-    oval(c,x,y+1,30,3.5,'#41362b29');
-    return this.api.puppet?.(c,this.id,who,x,y,h,{facing:f,front:pt(x+f*(70+reach+12*step),y-h*.51+pulse-15*reach/41+step*5),
-      rear:pt(x-f*16,y-h*.5+dip),speed,stride,lean,alpha,time:this.time});
-  }
-  paint(c){
-    this.paintContext=c;
-    const n=this.node,story=this.id,feet=this.lane,depth=this.depth,player=this.playerX,other=this.mateX;
-    const t=this.time;
-    const ca=story==='baishe',together=n.effect==='hands'||n.effect==='home'||n.effect==='shield';
-    let near=gesture.includes(this.nodeId)||together?29:0;
-    if(this.flashHand>0)near+=Math.sin(this.flashHand/.85*Math.PI)*16;
-    const handoff=n.kind==='walk'&&Math.abs(player-n.x)<150;
-    const away=this.wingTime===null?0:clamp((t-this.wingTime)/1.55,0,1);
-    if(ca){
-      const pressure=n.kind==='barrier'||n.effect==='threat',monkX=this.act===0?1280:this.act===1?1510:435;
-      const fade=this.nodeId==='after' ? .58 : 1;
-      c.save();c.globalAlpha=fade;
-      monk(c,this.screen(monkX),feet-16,this.act===1?293:272,t,pressure ? .88 : .28);
-      c.restore();
+  edge(code) {
+    this.inputStyle = 'keyboard';
+    if (this.mode === 'explore') {
+      if (actionKeys.includes(code)) this.interact();
+      return;
     }
-    if(n.kind==='walk'&&n.prop!=='hand'){
-      const x=this.screen(n.x);
-      prop(c,n.prop,x,feet+2,t);
-      const h={book:90,willow:75,basket:36,sleeve:33,hearth:24,blossom:24,stela:81}[n.prop]||25;
-      glint(c,x+6,feet-h-4,3.4+1.3*Math.sin(t*3),cream);
+    if (this.mode !== 'dialogue') return;
+    if (code === 'KeyK') {
+      this.previous();
+      return;
     }
-    if(n.kind==='barrier'){
-      for(let j=this.gate;j<doors.length;j++){
-        const opening=j===this.gate?this.gateOpen:.11;
-        goldenVeil(c,this.screen(doors[j]),feet-1,t,opening,j%2?1:-1);
+    if (code === 'KeyL') {
+      if (this.logOffset) this.logOffset = 0;
+      else this.leave();
+      return;
+    }
+    const count = this.card().options?.length || 0;
+    if (this.logOffset) {
+      if (actionKeys.includes(code)) this.logOffset = 0;
+      return;
+    }
+    if (count > 1 && this.ready()) {
+      if (['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(code)) {
+        this.choice = (this.choice + count - 1) % count;
+        return;
+      }
+      if (['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(code)) {
+        this.choice = (this.choice + 1) % count;
+        return;
       }
     }
-    const heroH=ca?319:330,mateH=ca?330:319;
-    const drawHero=()=>this.drawActor(c,'hero',player,feet+depth,heroH,near+(handoff?11:0),1-away);
-    const drawMate=()=>this.drawActor(c,'partner',other,feet-3,mateH,near,1-away);
-    const mat=depth>=-3?[drawMate,drawHero]:[drawHero,drawMate];
-    if(away<1)for(const show of mat)show();
-    if(away>0){
-      c.save();c.globalAlpha=away;
-      const et=t-this.wingTime;
-      pairedWings(c,this.screen((player+other)/2)+65*Math.sin(et*.35),feet-144-109*away-28*Math.sin(et*.6),t,away);c.restore();
+    if (actionKeys.includes(code)) {
+      this.next(this.choice);
+      return;
     }
-    if(story==='liangzhu'&&(n.kind==='verse'||n.effect==='closebook')){
-      const x=this.screen(other)+(other>player?-69:69);book(c,x,feet-158+Math.sin(t*1.6)*2,.62);
-    }
-    if(story==='wjiapo'&&['identify','own'].includes(this.nodeId))prop(c,'sleeve',this.screen(other)-64,feet-148,t);
-    if(this.transition){this.boxes=[];return;}
-    this.boxes=sheet(c,this.id,this.card(),this.choice);
+    const d = /^(?:Digit|Numpad)([1-3])$/.exec(code);
+    if (d && this.ready() && this.card().options[Number(d[1]) - 1]) this.next(Number(d[1]) - 1);
   }
-  detail(){
-    const n=this.node,card=this.card();
-    return {dialogue:{speaker:card.who,text:card.text,quote:card.quote||'',source:card.source||'',options:card.options,selected:this.choice},
-      responseBoxes:this.boxes.map(b=>({x:b.x+b.w/2,y:b.y+b.h/2,w:b.w,h:b.h})),
-      stageAction:n.kind||'dialogue',poemState:this.verseState,poems:[...this.poetry],retries:this.mistakes,
-      branches:{...this.flags},choiceHistory:this.history.map(([a,b])=>[a,b]),gateIndex:this.gate,passable:n.kind==='barrier'&&this.gateOpen>=.46,
-      barriersCrossed:this.passed,barrierRetries:this.barrierMisses,feetY:this.lane+this.depth,mateX:this.screen(this.mateX),
-      onBoat:false,physicalTarget:n.kind==='walk'?n.x:n.kind==='barrier'?doors[this.gate]:null};
+  down(x, y) {
+    this.inputStyle = 'pointer';
+    if (this.mode === 'dialogue') {
+      const b = this.boxes.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+      if (b?.id === 'previous') {
+        this.previous();
+        return;
+      }
+      if (b?.id === 'leave') {
+        this.leave();
+        return;
+      }
+      if (b?.id === 'resume') {
+        this.logOffset = 0;
+        return;
+      }
+      if (b?.id === 'option' || b?.id === 'next') {
+        this.next(b.index ?? this.choice);
+        return;
+      }
+      const r = this.bounds;
+      if (
+        r &&
+        x >= r.x &&
+        x <= r.x + r.w &&
+        y >= r.y &&
+        y <= r.y + r.h &&
+        (!this.ready() || this.card().options.length <= 1)
+      )
+        this.next(0);
+      return;
+    }
+    if (this.mode !== 'explore') return;
+    const w = x + this.slowCamera,
+      fy = this.focus.y,
+      tx = this.anchor.x;
+    const labelY = fy - (['mate', 'monk'].includes(this.anchor.prop) ? 156 : 55);
+    if (Math.abs(w - tx) < 96 && ((y > fy - 78 && y < this.lane + 36) || Math.abs(y - labelY) < 27)) {
+      if (this.inReach) this.interact();
+      else this.go(this.markX + (this.markX < this.playerX ? 20 : -20));
+      return;
+    }
+    if (y > this.lane - 170 && y < this.lane + 130) {
+      this.go(w);
+      this.depth = clamp(y - this.lane, -13, 13);
+    }
+  }
+  cancelAction() {
+    this.goal = null;
+  }
+  tick(dt, held) {
+    this.flashHand = Math.max(0, (this.flashHand || 0) - dt);
+    this.cool = Math.max(0, this.cool - dt);
+    this.toastLife = Math.max(0, this.toastLife - dt);
+    if (this.mode === 'explore') {
+      const old = this.playerX;
+      this.walk(dt, held, 268);
+      if (this.barrier && this.playerX > this.anchor.x - 10) {
+        this.playerX = this.anchor.x - 10;
+        this.walkSpeed = (this.playerX - old) / dt;
+      }
+      this.actualTravel += Math.abs(this.playerX - old);
+      this.depth = clamp(this.depth + vertical(held) * dt * 70, -13, 13);
+    } else if (this.mode === 'dialogue') {
+      this.walkSpeed = 0;
+      if (!this.logOffset) this.ink = Math.min(textLength(this.card()), this.ink + dt * 48);
+    }
+    const oldMate = this.mateX;
+    if (this.id === 'baishe' && this.act === 1 && this.nodeId !== 'start')
+      this.monkX = toward(this.monkX, 1560, 195 * dt);
+    if (this.mode === 'explore' && this.anchor.prop === 'mate')
+      this.mateX = toward(this.mateX, this.anchor.x, 254 * dt);
+    else if (this.mode === 'explore' && this.anchor.escort)
+      this.mateX = toward(this.mateX, this.playerX + 94, 266 * dt);
+    else if (this.mode === 'dialogue' && this.wingTime === null && this.anchor.prop === 'mate')
+      this.mateX = toward(this.mateX, this.playerX + (this.mateX < this.playerX ? -126 : 126), 140 * dt);
+    this.mateSpeed = (this.mateX - oldMate) / dt;
+    this.mateStride += Math.abs(this.mateX - oldMate) * 0.027;
+    if (this.mode === 'dialogue') this.face = this.mateX < this.playerX ? -1 : 1;
+  }
+  drawActor(c, who, foot, y, h, reach = 0, alpha = 1) {
+    const player = who === 'hero',
+      x = this.screen(foot),
+      f = player ? this.face : this.playerX < foot ? -1 : 1;
+    const speed = player ? this.walkSpeed : this.mateSpeed,
+      stride = player ? this.stride : this.mateStride;
+    const dip = this.node.effect === 'bow' && !player ? Math.sin(Math.min(1, this.age / 1.6) * Math.PI) * 7 : 0;
+    const pulse = Math.sin(this.time * 1.6 + (player ? 0.8 : 0)) * 2,
+      step = Math.sin(stride) * Math.min(1, Math.abs(speed) / 165);
+    const lean = clamp((player ? speed : 0) * 0.007, -2.1, 2.1) + dip;
+    oval(c, x, y + 1, 30, 3.5, '#41362b29');
+    return this.api.puppet?.(c, this.id, who, x, y, h, {
+      facing: f,
+      front: pt(x + f * (70 + reach + 12 * step), y - h * 0.51 + pulse - (15 * reach) / 41 + step * 5),
+      rear: pt(x - f * 16, y - h * 0.5 + dip),
+      speed,
+      stride,
+      lean,
+      alpha,
+      time: this.time
+    });
+  }
+
+  paint(c) {
+    const n = this.node,
+      t = this.time,
+      feet = this.lane,
+      px = this.playerX,
+      mx = this.mateX,
+      screenX = this.screen(px),
+      screenMate = this.screen(mx);
+    const sea = this.id === 'baishe',
+      away = this.wingTime === null ? 0 : clamp((t - this.wingTime) / 1.45, 0, 1);
+    const monkWorld = this.monkX ?? [1160, 1480, 640][this.act];
+    if (sea)
+      monk(
+        c,
+        this.screen(monkWorld),
+        feet - 16,
+        this.act === 1 ? 293 : 272,
+        t,
+        this.barrier || n.effect === 'threat' ? 0.88 : 0.28
+      );
+    if (this.barrier) {
+      for (let k = this.gate; k < doors.length; k++)
+        goldenVeil(c, this.screen(doors[k]), feet - 1, t, k === this.gate ? this.gateOpen : 0.1, k % 2 ? 1 : -1);
+    }
+    const a = this.anchor;
+    if (a && a.prop !== 'light') smallProp(c, a.prop, this.screen(a.x), feet + 1, t);
+    const heroH = sea ? 319 : 330,
+      mateH = sea ? 330 : 319,
+      reach = (this.flashHand || 0) * 27 + (n.effect === 'hands' ? 20 : 0);
+    const h = () => this.drawActor(c, 'hero', px, feet + this.depth, heroH, reach, 1 - away);
+    const m = () => this.drawActor(c, 'partner', mx, feet - 3, mateH, reach, 1 - away);
+    if (away < 1) {
+      if (this.depth >= -3) {
+        m();
+        h();
+      } else {
+        h();
+        m();
+      }
+    }
+    if (away > 0) {
+      c.save();
+      c.globalAlpha = away;
+      const et = t - this.wingTime;
+      pairedWings(
+        c,
+        (screenX + screenMate) / 2 + 62 * Math.sin(et * 0.5),
+        feet - 143 - 112 * away - 23 * Math.sin(et * 0.65),
+        t,
+        away
+      );
+      c.restore();
+    }
+    if (n.kind === 'verse' && this.mode === 'dialogue')
+      book(c, screenMate + (mx > px ? -70 : 70), feet - 159, 0.62);
+    if (n.effect === 'bow' && this.id === 'wjiapo') smallProp(c, 'sleeve', screenMate - 58, feet - 145, t);
+    if (this.transition || this.done) {
+      this.boxes = [];
+      return;
+    }
+    if (this.mode === 'explore') {
+      this.boxes = [];
+      const objective = this.suspended ? '回到刚才的位置，继续交谈' : a.objective;
+      drawTask(c, this.id, this.toastLife > 0 ? this.toast : objective);
+      const y = this.focus.y - (a.prop === 'mate' || a.prop === 'monk' ? 156 : 55);
+      cueAt(c, this.screen(a.x), y, this.suspended ? '续谈' : a.verb, this.canAct, t, this.inputStyle);
+      return;
+    }
+    const ca = this.card(),
+      faces = [
+        { x: screenX, y: feet - heroH * 0.9 },
+        { x: screenMate, y: feet - mateH * 0.9 }
+      ];
+    if (sea) faces.push({ x: this.screen(monkWorld), y: feet - 267 });
+    const panel = drawDialogue(c, this.id, ca, {
+      shown: this.logOffset ? textLength(ca) : this.ink,
+      selected: this.choice,
+      previous: this.log.length > this.logOffset,
+      history: !!this.logOffset,
+      detachable: true,
+      faces,
+      speakerX:
+        ca.who === '法海'
+          ? this.screen(monkWorld)
+          : ['许仙', '王宝钏', '梁山伯'].includes(ca.who)
+            ? screenX
+            : screenMate
+    });
+    this.boxes = panel.buttons;
+    this.bounds = panel.bounds;
+  }
+  detail() {
+    const talk = this.mode === 'dialogue',
+      c = talk ? this.card() : null;
+    return {
+      stageAction: this.mode,
+      physicalTarget: this.anchor ? this.markX : null,
+      canInteract: this.canAct,
+      objective: this.anchor?.objective,
+      verb: this.anchor?.verb,
+      prop: this.anchor?.prop,
+      travel: this.actualTravel,
+      inventory: [...this.inventory],
+      actions: [...this.actions],
+      dialogue: c
+        ? {
+            speaker: c.who,
+            text: c.text,
+            quote: c.quote || '',
+            source: c.source || '',
+            vertical: !!(c.quote || c.vertical),
+            options: c.options,
+            shown: this.logOffset ? textLength(c) : Math.floor(this.ink),
+            total: textLength(c),
+            ready: this.logOffset ? true : this.ready(),
+            selected: this.choice
+          }
+        : null,
+      historyDepth: this.logOffset,
+      historyCount: this.log.length,
+      suspended: this.suspended,
+      dialogueBounds: talk ? this.bounds : null,
+      responseBoxes: this.boxes.map((b) => ({
+        id: b.id,
+        index: b.index,
+        x: b.x + b.w / 2,
+        y: b.y + b.h / 2,
+        w: b.w,
+        h: b.h
+      })),
+      poemState: this.verseState,
+      poems: [...this.poetry],
+      retries: this.mistakes,
+      branches: { ...this.flags },
+      gateIndex: this.gate,
+      passable: this.barrier && this.gateOpen >= 0.46,
+      barriersCrossed: this.passed,
+      barrierRetries: this.barrierMisses,
+      feetY: this.lane + this.depth,
+      mateX: this.screen(this.mateX),
+      onBoat: false
+    };
   }
 }

@@ -27,168 +27,323 @@ const target = process.argv[2] || 'http://127.0.0.1:8437';
 const dir = path.resolve(process.argv[3] || path.join(os.tmpdir(), 'dengying-libretto-review')),
   only = process.argv[4];
 fs.mkdirSync(dir, { recursive: true });
-const accepted = ['悠悠我心', '鼓瑟吹笙', '杨柳依依', '报之以琼瑶', '与子偕老'];
-const state = (p) => p.evaluate(() => window.dengyingState());
-async function run(browser, key, mode, alt = 0) {
-  const p = await browser.newPage({
-    viewport: { width: 1440, height: 810 },
-    locale: 'zh-CN',
-    deviceScaleFactor: 1
-  });
-  const err = [];
-  p.on('pageerror', (e) => err.push(String(e)));
-  await p.goto(target);
+
+const pairs = {
+  青青子衿: '悠悠我心',
+  我有嘉宾: '鼓瑟吹笙',
+  昔我往矣: '杨柳依依',
+  投我以木桃: '报之以琼瑶',
+  执子之手: '与子偕老',
+  如切如磋: '如琢如磨',
+  江南可采莲: '莲叶何田田',
+  关关雎鸠: '在河之洲',
+  桃之夭夭: '灼灼其华',
+  蒹葭苍苍: '白露为霜',
+  悲莫悲兮生别离: '乐莫乐兮新相知',
+  有美一人: '清扬婉兮'
+};
+const sceneState = (p) => p.evaluate(() => window.dengyingState());
+async function rehearse(browser, key, input, branch) {
+  const dimensions = (process.env.VIEWPORT || '1440x810').split('x').map(Number);
+  const p = await browser.newPage({ viewport: { width: dimensions[0], height: dimensions[1] }, locale: 'zh-CN' }),
+    errs = [];
+  p.on('pageerror', (e) => errs.push(String(e)));
+  const name = key + '-' + input,
+    mouse = input === 'pointer';
+  const shots = new Set(),
+    wrong = new Set(),
+    confirmed = new Set(),
+    acts = new Set(),
+    trace = [];
+  let firstArrival = false,
+    testedHistory = false,
+    testedLeave = false,
+    resumeCheck = null,
+    ink = false,
+    hold = '',
+    early = false;
+  async function photo(id) {
+    if (shots.has(id)) return;
+    shots.add(id);
+    await p.screenshot({ path: path.join(dir, name + '-' + id + '.jpg'), type: 'jpeg', quality: 90 });
+  }
+  async function click(x, y) {
+    const r = await p.locator('#screen').boundingBox();
+    assert(r);
+    await p.mouse.click(r.x + (x * r.width) / 1600, r.y + (y * r.height) / 900);
+  }
+  async function holdDir(code = '') {
+    if (hold === code) return;
+    if (hold) await p.keyboard.up(hold);
+    if (code) await p.keyboard.down(code);
+    hold = code;
+  }
+  async function control(s, id, index = 0) {
+    if (mouse) {
+      await p.waitForFunction(
+        ([id, index]) =>
+          dengyingState().responseBoxes?.some((r) => r.id === id && (id !== 'option' || r.index === index)),
+        [id, index],
+        { timeout: 4000 }
+      );
+      const b = (await sceneState(p)).responseBoxes.find(
+        (r) => r.id === id && (id !== 'option' || r.index === index)
+      );
+      if (!b) return;
+      await click(b.x, b.y);
+    } else if (id === 'previous') await p.keyboard.press('k');
+    else if (id === 'leave' || id === 'resume') await p.keyboard.press('l');
+    else if (id === 'option') {
+      const n = s.dialogue.options.length;
+      for (let j = 0; j < (index - s.dialogue.selected + n) % n; j++) await p.keyboard.press('ArrowRight');
+      await p.keyboard.press('Enter');
+    } else await p.keyboard.press('j');
+  }
+  async function inspectHistory(s) {
+    const before = {
+      phase: s.phase,
+      actions: s.actions.length,
+      poems: s.poems.length,
+      line: s.dialogue.text,
+      inventory: s.inventory,
+      branches: s.branches
+    };
+    await control(s, 'previous');
+    await p.waitForTimeout(75);
+    let after = await sceneState(p);
+    assert(after.historyDepth > 0);
+    assert.equal(after.phase, before.phase);
+    assert.equal(after.actions.length, before.actions);
+    assert.equal(after.poems.length, before.poems);
+    assert.deepEqual(after.inventory, before.inventory);
+    assert.deepEqual(after.branches, before.branches);
+    await photo('history');
+    await control(after, 'resume');
+    await p.waitForFunction(() => !dengyingState().historyDepth);
+    after = await sceneState(p);
+    assert.equal(after.historyDepth, 0);
+    assert.equal(after.dialogue.text, before.line);
+    testedHistory = true;
+  }
+  await p.goto(target, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => window.dengyingState?.().mode === 'map');
-  if (mode === 'pointer') {
-    const marks = { liangzhu: [1184, 633], wjiapo: [258, 441], baishe: [1341, 448] };
-    await p.mouse.click(marks[key][0] * 0.9, marks[key][1] * 0.9);
+  if (mouse) {
+    const m = { liangzhu: [1184, 633], wjiapo: [258, 441], baishe: [1341, 448] }[key];
+    await click(...m);
   } else await p.keyboard.press({ liangzhu: 'Digit4', wjiapo: 'Digit6', baishe: 'Digit7' }[key]);
-  await p.waitForFunction((k) => dengyingState().mode === 'play' && dengyingState().key === k, key);
-  await p.waitForFunction(() => dengyingState().responseBoxes?.length);
-  const started = Date.now(),
-    snaps = new Set(),
-    phases = [],
-    answers = [],
-    ending = [],
-    bad = new Set();
-  let walking = false,
-    events = 0,
-    misfire = false;
-  const suffix = key + '-' + mode + '-' + alt;
-  async function snap(name) {
-    if (snaps.has(name)) return;
-    snaps.add(name);
-    await p.screenshot({ path: path.join(dir, suffix + '-' + name + '.jpg'), type: 'jpeg', quality: 90 });
-  }
-  async function select(i, s) {
-    if (mode === 'pointer') {
-      const box = s.responseBoxes[i];
-      if (!box) return;
-      await p.mouse.click(box.x * 0.9, box.y * 0.9);
-    } else {
-      // The host receives only directional key events and J/Space; no scene mutations.
-      for (let j = 0; j < (i - s.dialogue.selected + s.dialogue.options.length) % s.dialogue.options.length; j++)
-        await p.keyboard.press('ArrowRight');
-      await p.keyboard.press(events % 2 ? 'j' : 'Space');
-    }
-    events++;
-  }
-  while (Date.now() - started < 117000) {
-    const s = await state(p);
+  await p.waitForFunction((k) => dengyingState().key === k && dengyingState().mode === 'play', key);
+  const start = Date.now();
+  let lastAct = -1,
+    entered = {},
+    lastPoi = '',
+    intentAt = 0,
+    lastProgress = '',
+    progressAt = start;
+  while (Date.now() - start < 210000) {
+    const s = await sceneState(p);
+    const checkpoint = [
+      s.mode,
+      s.act,
+      s.phase,
+      s.stageAction,
+      s.poemState,
+      s.dialogue?.text,
+      s.historyCount,
+      s.gateIndex
+    ].join('/');
+    if (checkpoint !== lastProgress) {
+      lastProgress = checkpoint;
+      progressAt = Date.now();
+    } else if (Date.now() - progressAt > 16500) throw Error('No progress: ' + name + ' ' + JSON.stringify(s));
     if (s.mode === 'end') {
       assert(s.seals.includes(key));
-      assert.deepEqual(err, []);
+      assert.deepEqual(errs, []);
+      assert(ink && testedHistory && testedLeave && firstArrival);
+      assert.equal(acts.size, 3);
+      assert(s.actions.length >= 9);
       if (key === 'liangzhu') {
-        assert.equal(s.poems.length, 5);
-        assert.equal(s.retries, 5);
-        assert.equal(answers.length, 5);
+        assert.equal(s.poems.length, 12);
+        assert.equal(confirmed.size, 12);
+        assert.equal(s.retries, 12);
       }
       if (key === 'baishe') {
         assert.equal(s.barriersCrossed, 3);
         assert(s.barrierRetries >= 1);
-        assert(!s.onBoat);
+        assert.equal(s.onBoat, false);
       }
-      if (key === 'wjiapo') assert.equal(s.branches.home, alt ? 'warm' : 'account');
-      const time = +((Date.now() - started) / 1000).toFixed(1);
-      await p.waitForFunction(() => dengyingState().mode === 'map', undefined, { timeout: 9000 });
-      assert((await state(p)).seals.includes(key));
+      if (key === 'wjiapo') {
+        assert.equal(s.branches.home, branch ? 'warm' : 'account');
+        assert(s.actions.includes('合断边'));
+      }
+      const secs = +((Date.now() - start) / 1000).toFixed(1);
+      await p.waitForFunction(() => dengyingState().mode === 'map', undefined, { timeout: 11000 });
+      assert((await sceneState(p)).seals.includes(key));
+      await p.reload({ waitUntil: 'domcontentloaded' });
+      await p.waitForFunction(() => dengyingState().mode === 'map');
+      assert((await sceneState(p)).seals.includes(key));
       await p.close();
       return {
         key,
-        mode,
-        alt,
-        time,
-        returnedToMap: true,
-        events,
-        phases,
-        answers,
-        branches: s.branches,
-        passed: s.barriersCrossed,
-        barrierRetries: s.barrierRetries,
+        input,
+        secs,
+        acts: [...acts],
+        actions: s.actions,
+        answers: [...confirmed],
         retries: s.retries,
-        ending,
-        snaps: [...snaps],
-        errors: err
+        passes: s.barriersCrossed,
+        barrierRetries: s.barrierRetries,
+        inventory: s.inventory,
+        flags: s.branches,
+        typed: ink,
+        viewedHistory: testedHistory,
+        resumed: testedLeave,
+        noAutoTrigger: firstArrival,
+        returnedToMap: true,
+        sealedAfterReload: true,
+        shots: [...shots],
+        errors: errs
       };
     }
-    if (s.mode !== 'play' || s.transition || !s.responseBoxes?.length) {
-      await p.waitForTimeout(40);
+    if (s.mode !== 'play' || s.transition) {
+      await holdDir();
+      await p.waitForTimeout(60);
       continue;
     }
-    const label = s.act + '/' + s.phase + '/' + s.poemState;
-    if (phases.at(-1) !== label) phases.push(label);
-    if (s.phase === 'start' && s.act === 0) await snap('01-opening');
-    if (key === 'wjiapo' && s.phase === 'night') await snap('02-confident');
-    if (key === 'baishe' && s.phase === 'cross') await snap('02-cross');
-    if ((s.phase === 'sky' || s.phase === 'home' || s.phase === 'after') && s.act === 2) {
-      await p.waitForTimeout(key === 'liangzhu' ? 1200 : 270);
-      await snap('04-end');
-      if (ending.at(-1) !== s.dialogue.text) ending.push(s.dialogue.text);
+    if (lastAct !== s.act) {
+      acts.add(s.act);
+      lastAct = s.act;
+      assert.equal(s.dialogue, null);
+      assert.equal(s.stageAction, 'explore');
+      assert(Math.abs(s.playerX - s.physicalTarget) > 110);
+      if (!mouse) await p.keyboard.press('Enter');
+      else await click(s.focusX, s.focusY);
+      await p.waitForTimeout(90);
+      assert.equal((await sceneState(p)).dialogue, null);
+      await photo('entry-' + s.act);
     }
-    if (s.stageAction === 'verse') {
-      const verse = s.poems.length;
-      if (s.poemState === 'paired') {
-        const full = s.dialogue.quote;
-        assert(full.includes(accepted[verse - 1]));
-        assert(s.dialogue.source.includes('诗经'));
-        if (!answers.includes(full)) answers.push(full);
-        if (verse === 1) await snap('03-paired');
-        await select(0, s);
-      } else {
-        const correct = s.dialogue.options.indexOf(accepted[verse]);
-        assert(correct >= 0);
-        if (!bad.has(verse)) {
-          bad.add(verse);
-          await select((correct + 1) % 3, s);
-        } else {
-          assert.equal(s.poemState, 'retry');
-          if (verse === 0) await snap('02-retry');
-          await select(correct, s);
-        }
-      }
-    } else if (s.stageAction === 'walk' || s.stageAction === 'barrier') {
-      const reach = Math.abs(s.playerX - s.physicalTarget);
-      if (mode === 'keys' && reach >= 60) {
-        if (!walking) {
-          await p.keyboard.down('d');
-          walking = true;
-        }
-        await p.waitForTimeout(65);
+    if (s.stageAction === 'explore') {
+      const delta = s.physicalTarget - s.playerX,
+        poi = s.act + '/' + s.phase + '/' + s.gateIndex + '/' + s.suspended;
+      if (Math.abs(delta) >= 62 && !s.canInteract) {
+        if (mouse) {
+          if (poi !== lastPoi || Date.now() - intentAt > 650) {
+            await click(Math.max(37, Math.min(1550, s.focusX)), s.feetY + 3);
+            intentAt = Date.now();
+            lastPoi = poi;
+          }
+        } else await holdDir(delta > 0 ? 'd' : 'a');
+        await p.waitForTimeout(70);
         continue;
       }
-      if (walking) {
-        await p.keyboard.up('d');
-        walking = false;
+      await holdDir();
+      if (!s.canInteract) {
+        await p.waitForTimeout(50);
+        continue;
       }
-      if (s.stageAction === 'barrier') {
-        // Deliberately make one early crossing then wait for the opportunity.
-        if (!misfire && reach < 64) {
-          if (s.passable) {
-            await p.waitForTimeout(48);
-            continue;
-          }
-          misfire = true;
-        } else if (misfire && s.barrierRetries < 1 && s.passable) {
-          await p.waitForTimeout(40);
-          continue;
-        } else if (s.barrierRetries >= 1 && !s.passable) {
-          await p.waitForTimeout(44);
+      if (!firstArrival) {
+        await p.waitForTimeout(270);
+        assert.equal((await sceneState(p)).dialogue, null);
+        firstArrival = true;
+        await photo('near-press');
+      }
+      if (s.phase === 'cross') {
+        if (!early && s.passable) {
+          await p.waitForTimeout(38);
           continue;
         }
+        if (early && s.barrierRetries < 1 && s.passable) {
+          await p.waitForTimeout(38);
+          continue;
+        }
+        if (s.barrierRetries > 0 && !s.passable) {
+          await p.waitForTimeout(38);
+          continue;
+        }
+        early = true;
+        await photo('fahai-barrier');
       }
-      if (mode === 'pointer' && (s.stageAction === 'walk' || reach > 67)) {
-        // Click within the actual painted object or the first curtain of golden light.
-        await p.mouse.click(s.focusX * 0.9, s.focusY * 0.9);
-        events++;
-        await p.waitForTimeout(140);
-      } else await select(0, s);
-    } else {
-      const i = s.dialogue.options.length > 1 ? alt : 0;
-      await select(i, s);
+      if (mouse) await click(s.focusX, s.focusY);
+      else await p.keyboard.press('Enter');
+      await p.waitForTimeout(50);
+      continue;
     }
+    await holdDir();
+    if (!s.dialogue) {
+      await p.waitForTimeout(45);
+      continue;
+    }
+    const d = s.dialogue,
+      label = s.act + '/' + s.phase + '/' + s.poemState;
+    if (resumeCheck) {
+      assert.equal(s.phase, resumeCheck.phase);
+      assert.equal(d.text, resumeCheck.text);
+      assert.equal(s.actions.length, resumeCheck.actions);
+      assert.deepEqual(s.inventory, resumeCheck.inventory);
+      resumeCheck = null;
+    }
+    if (trace.at(-1) !== label) trace.push(label);
+    if (!testedHistory && s.historyCount > 0 && s.responseBoxes.some((r) => r.id === 'previous')) {
+      await inspectHistory(s);
+      continue;
+    }
+    if (!testedLeave && s.historyCount > 0 && s.responseBoxes.some((r) => r.id === 'leave')) {
+      const before = s.actions.length,
+        phase = s.phase;
+      await control(s, 'leave');
+      await p.waitForTimeout(80);
+      const q = await sceneState(p);
+      assert.equal(q.dialogue, null);
+      assert(q.suspended);
+      assert.equal(q.actions.length, before);
+      assert.equal(q.phase, phase);
+      const direction = q.playerX > 480 ? -1 : 1;
+      if (mouse) await click(q.playerX - q.camera + direction * 210, q.feetY + 66);
+      else await holdDir(direction < 0 ? 'a' : 'd');
+      await p.waitForFunction(x => Math.abs(dengyingState().playerX-x)>156, q.playerX, {timeout:5000});
+      await holdDir();
+      const away = await sceneState(p);
+      assert(!away.canInteract && !away.dialogue);
+      if (!mouse) await p.keyboard.press('Enter');
+      assert.equal((await sceneState(p)).dialogue, null);
+      resumeCheck = {phase, text:d.text, actions:before, inventory:q.inventory};
+      testedLeave = true;
+      continue;
+    }
+    if (!d.ready) {
+      if (d.shown > 0 && d.shown < d.total) ink = true;
+      await control(s, 'next');
+      await p.waitForTimeout(43);
+      continue;
+    }
+    if (key === 'liangzhu' && s.poemState === 'paired' && d.quote) {
+      const upper = d.quote.split('，')[0];
+      assert(d.quote.includes(pairs[upper]));
+      confirmed.add(d.quote);
+      if (confirmed.size === 1) await photo('vertical-pair');
+    }
+    if (['identify', 'clear', 'sky'].includes(s.phase)) await photo('recognition');
+    if (d.options.length > 1) {
+      let i = branch;
+      if (key === 'liangzhu' && (s.poemState === 'ask' || s.poemState === 'retry')) {
+        // On a long hint, the question is still identified by its phase when the final line is visible.
+        const quizKey = s.act + '/' + s.phase;
+        const known = d.quote.split('，')[0];
+        if (known) entered[quizKey] = known;
+        const correct = d.options.indexOf(pairs[entered[quizKey]]);
+        assert(correct >= 0, JSON.stringify(d));
+        if (!wrong.has(quizKey)) {
+          wrong.add(quizKey);
+          i = (correct + 1) % d.options.length;
+        } else {
+          i = correct;
+          if (wrong.size === 1) await photo('gentle-retry');
+        }
+      }
+      await control(s, 'option', i);
+    } else await control(s, 'next');
     await p.waitForTimeout(45);
   }
-  throw Error(key + ' ' + mode + ' timeout: ' + JSON.stringify(await state(p)));
+  throw new Error('Timeout ' + name + ' ' + JSON.stringify(await sceneState(p)) + ' visited ' + trace);
 }
 (async () => {
   const b = await chromium.launch({
@@ -198,25 +353,24 @@ async function run(browser, key, mode, alt = 0) {
     headless: true
   });
   try {
-    const roster = [
-      ['liangzhu', 'keys', 0],
-      ['wjiapo', 'keys', 0],
-      ['baishe', 'keys', 0],
-      ['liangzhu', 'pointer', 1],
-      ['wjiapo', 'pointer', 1],
-      ['baishe', 'pointer', 1]
-    ];
-    const results = [];
-    for (const args of roster.filter((a) => !only || only === a[0] || only === a[1])) {
-      const r = await run(b, ...args);
-      results.push(r);
-      console.log(r.key, r.mode, r.time, r.events, JSON.stringify(r.branches));
-      fs.writeFileSync(path.join(dir, 'results-' + (only || 'all') + '.json'), JSON.stringify(results, null, 2));
+    for (const key of ['liangzhu', 'wjiapo', 'baishe'].filter((k) => !only || k === only)) {
+      const out = await Promise.all([rehearse(b, key, 'keys', 0), rehearse(b, key, 'pointer', 1)]);
+      fs.writeFileSync(path.join(dir, 'results-' + key + '.json'), JSON.stringify(out, null, 2));
+      console.log(
+        key,
+        out.map((r) => ({
+          input: r.input,
+          time: r.secs,
+          actions: r.actions.length,
+          poems: r.answers.length,
+          returned: r.returnedToMap
+        }))
+      );
     }
   } finally {
     await b.close();
   }
 })().catch((e) => {
   console.error(e);
-  process.exit(1);
+  process.exitCode = 1;
 });

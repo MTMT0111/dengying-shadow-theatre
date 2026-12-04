@@ -13,12 +13,19 @@
 </head>
 <body>
 <main id="stage" data-mode="loading">
-  <canvas id="screen" width="1600" height="900" aria-label="皮影戏幕。数字一到七选戏。文戏点选或用方向键、回车应答，西厢点击琴弦。武戏方向键或 WASD 移动，J 普攻、K 使招、L 闪身。P 暂停，退格回图。" tabindex="0"></canvas>
+  <canvas id="screen" width="1600" height="900" aria-label="皮影戏幕。数字一到七选戏。文戏点选或用方向键、回车应答，西厢点击琴弦。武戏方向键或 WASD 移动，J 普攻、K 使招、L 闪身。P 或 Esc 暂停，退格请求回图。" tabindex="0"></canvas>
   <div id="loading" role="status" aria-label="正在展开画幕">
     <div id="loadInk" aria-hidden="true"></div><progress id="loadBar" max="1" value="0"></progress>
     <button id="retry" hidden>重新展开</button>
   </div>
-  <div id="rest" aria-label="已暂停，按 P 或空格继续" role="status" hidden><span aria-hidden="true"></span></div>
+  <button id="menuToggle" type="button" aria-label="暂停菜单" aria-haspopup="dialog" aria-expanded="false" title="暂停 · Esc / P" hidden>歇场</button>
+  <div id="rest" hidden>
+    <section class="pause-paper" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <h2 id="pauseTitle">歇一歇</h2>
+      <p hidden></p>
+      <div class="pause-actions"></div>
+    </section>
+  </div>
   <div id="travelStatus" class="sr" role="status"></div>
 </main>
 <script type="module" src="./host.js"></script>

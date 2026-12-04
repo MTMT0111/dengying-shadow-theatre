@@ -1,4 +1,5 @@
 import {clamp,line,oval,path,curve,light,glint,cream,gold,ink,jade,red} from './theatre-ink.js';
+import {chargeEnd} from './battle-foes.js';
 
 const bronze='#65442d', brass='#e0bf83', riverWax='#86c6ae', cinnabar='#df8263';
 function calligraphy(c,text,x,y,size,align='center',colour='#fff0c9'){
@@ -102,6 +103,13 @@ export function hud(c,b){
   if(boss){
     bossCord(c,boss,right-inset-12,y,Math.min(215,span*.32));
     calligraphy(c,boss.name+'　'+boss.hp+' / '+boss.max,right-inset-10,y-21,19,'right');
+    if(boss.guard){
+      for(let j=0;j<3;j++){
+        const x=right-inset-21-j*13;
+        path(c,[[x-4,y+10],[x,y+7],[x+4,y+10],[x+3,y+15],[x,y+18],[x-3,y+15]],
+          j<boss.guard?brass:'#57483a',bronze,1.25);
+      }
+    }
   }
   if(b.targetText)calligraphy(c,b.targetText,(left+right)/2,y-2,23);
 }
@@ -122,7 +130,8 @@ export function verdict(c,b){
   c.restore();
 }
 export function drawDeparture(c,b,e){
-  const t=clamp(e.t/e.life,0,1),x=b.screen(e.x),y=e.y;
+  const t=clamp((b.time-e.started)/e.life,0,1),x=b.screen(e.x),y=e.y;
+  if(t===1)return;
   const ease=1-(1-t)*(1-t),travel=e.boss?34:60;
   b.sprite(c,e.key,x+e.dir*travel*ease,y-22*Math.sin(t*Math.PI)+10*t,e.h,
     e.face>0,e.dir*(e.boss?.28:.47)*ease,Math.max(0,1-t*t));
@@ -184,19 +193,22 @@ export function warning(c,b,e,x){
   const t=clamp(1-e.tele/e.wind,0,1);
   const stain=b.fire?'#d45c3993':'#589e9aa1',near=e.y-e.h*.58;
   light(c,x+e.face*30,near,22+7*t,b.time*2,t>.75?cream:gold);
-  if(['burrow','rush','ram','rush2'].includes(e.move)){
-    const end=x+e.face*(e.boss?306:176);
-    path(c,[[x,702],[end,702],[end+e.face*20,696],[end,710],[x,710]],stain,null);
+  if(['burrow','rush','ram','rush2','rushEcho'].includes(e.move)){
+    const end=b.screen(chargeEnd(e)),notch=end-e.face*16;
+    path(c,[[x,702],[notch,702],[notch,697],[end,705],[notch,711],[x,710]],stain,null);
   }else if(e.move==='fall'){
     for(const point of e.marks){
       const xx=b.screen(point);oval(c,xx,707,42,7,null,stain,3);
       line(c,xx,643,xx,687,'#f3c77a',2);glint(c,xx,689,5,cream);
     }
-  }else if(e.move==='drum'||e.move==='doubleDrum'){
+  }else if(e.move==='drum'||e.move==='doubleDrum'||e.move==='drumEcho'){
     for(let k=0;k<2;k++)oval(c,x,704,37+(t+k*.45)*52,6+(t+k*.45)*6,null,stain,3);
   }else{
     const y=709-(e.move==='ember'?156:44);
-    for(let n=1;n<5;n++)glint(c,x+e.face*n*33,y,2+t*2,stain);
+    for(let n=1;n<5;n++){
+      glint(c,x+e.face*n*33,y,2+t*2,stain);
+      if(e.boss&&e.form>=1)glint(c,x+e.face*n*29,567,1.8+t*1.4,stain);
+    }
   }
 }
 export function projectile(c,b,p){
