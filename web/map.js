@@ -5,16 +5,16 @@ const blend = (a, b, t) => point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 
 const doors = [
-  // Play, sign on the painting, landmark hit ellipse, chop motif.
-  ['jiehuodu', '借火渡', 796, 417, 795, 418, 204, 134, '渡'],
-  ['nezha', '哪吒闹海', 1272, 208, 1278, 135, 208, 109, '海'],
-  ['wukong', '三借芭蕉扇', 352, 217, 353, 149, 201, 112, '扇'],
-  ['liangzhu', '梁山伯与祝英台', 1191, 715, 1184, 633, 183, 109, '蝶'],
-  ['xixiang', '西厢记', 430, 758, 430, 705, 212, 119, '琴'],
-  ['wjiapo', '武家坡', 257, 474, 258, 441, 166, 111, '坡'],
-  ['baishe', '白蛇传', 1337, 478, 1341, 448, 183, 98, '伞']
-].map(([key, name, x, y, cx, cy, rx, ry, chop]) => ({
-  key, name, x, y, cx, cy, rx, ry, chop, width: name.length * 22 + 60
+  // Play, label on the painting, landmark hit ellipse.
+  ['jiehuodu', '借火渡', 796, 417, 795, 418, 204, 134],
+  ['nezha', '哪吒闹海', 1272, 208, 1278, 135, 208, 109],
+  ['wukong', '三借芭蕉扇', 352, 217, 353, 149, 201, 112],
+  ['liangzhu', '梁祝', 1191, 715, 1184, 633, 183, 109],
+  ['xixiang', '西厢听琴', 430, 758, 430, 705, 212, 119],
+  ['wjiapo', '武家坡', 257, 474, 258, 441, 166, 111],
+  ['baishe', '游湖借伞', 1337, 478, 1341, 448, 183, 98]
+].map(([key, name, x, y, cx, cy, rx, ry]) => ({
+  key, name, x, y, cx, cy, rx, ry, width: name.length * 24 + 60
 }));
 
 const stops = [
@@ -160,30 +160,22 @@ function paintRoads(ctx) {
     }
   }
 }
-function chop(ctx,x,y,char,stamped) {
-  ctx.save();ctx.translate(x,y);ctx.rotate(-.045);
-  ctx.fillStyle=stamped?'#a14130':'#5a4733';ctx.fillRect(-9,-9,18,18);
-  ctx.strokeStyle=stamped?'#f2c095':'#a58b61';ctx.lineWidth=.9;ctx.strokeRect(-7.8,-7.8,15.6,15.6);
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=stamped?'#ffe7b2':'#c3ab7c';
-  ctx.font='bold 13px KaiTi, STKaiti, serif';ctx.fillText(char,0,.8);ctx.restore();
-}
-function sign(ctx, i, time, active, stamped, actionHint) {
-  const d=doors[i], w=d.width, h=31, left=-w/2;
+function stageLabel(ctx, i, time, active, completed, keyboardFocus=false) {
+  const d=doors[i], textEdge=d.name.length*12;
   ctx.save();ctx.translate(d.x,d.y);
-  // Ends of the lacquered wooden sign are cut inwards like a tiny opera placard.
-  ctx.beginPath();ctx.moveTo(left+4,-h/2);ctx.lineTo(-left-4,-h/2);ctx.lineTo(-left,-11);
-  ctx.lineTo(-left-1,10);ctx.lineTo(-left-5,h/2);ctx.lineTo(left+4,h/2);
-  ctx.lineTo(left,10);ctx.lineTo(left,-11);ctx.closePath();
-  ctx.fillStyle=active?'#573724':'rgba(54,45,36,.9)';ctx.fill();
-  ctx.strokeStyle=active?'#ffd792':'#b79664';ctx.lineWidth=active?1.8:1.2;ctx.stroke();
+  lamp(ctx,-textEdge-15,1,active?1.12:.91,time,active);
   ctx.fillStyle=active?'#ffebb2':'#f4e0ba';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='600 21px KaiTi, STKaiti, SimSun, serif';ctx.fillText(d.name,0,1);
-  lamp(ctx,left+13,0,active?1.12:.91,time,active);
-  chop(ctx,-left-14,0,d.chop,stamped);
-  if (active && actionHint) {
-    ctx.font='600 15px KaiTi, STKaiti, SimSun, serif';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle='rgba(62,46,32,.85)';ctx.beginPath();ctx.roundRect(-39,20,78,22,10);ctx.fill();
-    ctx.fillStyle='#ffe8b9';ctx.fillText(actionHint,0,31);
+  ctx.font='600 24px KaiTi, STKaiti, SimSun, serif';
+  ctx.strokeStyle='#35251ddd';ctx.lineWidth=3.5;ctx.lineJoin='round';
+  ctx.strokeText(d.name,0,1);ctx.fillText(d.name,0,1);
+  if(completed){
+    const tick=[point(textEdge+10,1),point(textEdge+15,6),point(textEdge+25,-5)];
+    line(ctx,tick,'#35251d',4.5);line(ctx,tick,'#ffdd91',2);
+  }
+  if(keyboardFocus){
+    const hint='回车开演';
+    ctx.font='600 16px KaiTi, STKaiti, SimSun, serif';
+    ctx.strokeText(hint,0,28);ctx.fillText(hint,0,28);
   }
   ctx.restore();
 }
@@ -191,7 +183,7 @@ function sign(ctx, i, time, active, stamped, actionHint) {
 export function createMap({enter, sprite, img, completed = new Set()}) {
   let node=0, edge=-1, distance=0, moving=false, facing=1, phase=0;
   let selected=0, hovered=-1, roadHover=null, target=null, plan=[];
-  let first=completed.size===0, keyboardFocus=false, roadLayer=null;
+  let keyboardFocus=false, roadLayer=null;
   let lastPos=stops[0], track=[], manualSign=1;
   const held=new Set();
   function position(){return node>=0 ? stops[node] : along(roads[edge],distance);}
@@ -232,7 +224,7 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
     const dx=Number(has('ArrowRight')||has('KeyD'))-Number(has('ArrowLeft')||has('KeyA'));
     const dy=Number(has('ArrowDown')||has('KeyS'))-Number(has('ArrowUp')||has('KeyW'));
     const manual=dx!==0||dy!==0;
-    if(manual){plan=[];target=null;keyboardFocus=false;first=false;}
+    if(manual){plan=[];target=null;keyboardFocus=false;}
     let budget=clamp(Number(dt)||0,0,.16)*235;
     const was=position();
     for(let i=0;i<8&&budget>.001;i++){
@@ -278,14 +270,14 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
   }
   function open(i){
     if(i<0||i>=doors.length)return false;
-    selected=i;first=false;plan=[];target=null;held.clear();
+    selected=i;plan=[];target=null;held.clear();
     enter(doors[i].key);return true;
   }
   function press(x,y,button=0){
     if(button!==0 && button!=='left' && button!=='primary')return false;
     const hit=hitTest(x,y);if(!hit)return false;
     if(hit.door!==undefined)return open(hit.door);
-    first=false;route(hit.road);return true;
+    route(hit.road);return true;
   }
   function hover(x,y){
     const hit=hitTest(x,y);
@@ -299,7 +291,7 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
     if(code==='Tab'){
       const back=held.has('ShiftLeft')||held.has('ShiftRight')||held.has('Shift');
       selected=(selected+(back?-1:1)+doors.length)%doors.length;
-      hovered=-1;roadHover=null;keyboardFocus=true;first=false;return true;
+      hovered=-1;roadHover=null;keyboardFocus=true;return true;
     }
     if(code==='Enter'||code==='NumpadEnter'||code==='Space'){
       // A hovered sign is a mouse cue; keyboard selection stays independently reachable.
@@ -325,8 +317,8 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
       ctx.strokeStyle='rgba(83,59,35,.8)';ctx.lineWidth=3;ctx.stroke();
       ctx.strokeStyle='#ffdc8a';ctx.lineWidth=1.4;ctx.stroke();
     }
-    const active=hovered>=0?hovered:(keyboardFocus||first||node>=0&&node<doors.length?selected:-1);
-    for(let i=0;i<doors.length;i++) if(i!==active)sign(ctx,i,time,false,completed.has(doors[i].key),false);
+    const active=hovered>=0?hovered:(keyboardFocus||node>=0&&node<doors.length?selected:-1);
+    for(let i=0;i<doors.length;i++)if(i!==active)stageLabel(ctx,i,time,false,completed.has(doors[i].key));
     const p=position(), back=previousFeet(p), swing=moving?Math.sin(phase):0;
     const mirror=facing<0;
     for(const [at,w] of [[p,21],[back,28]]){
@@ -336,15 +328,13 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
     const donkey=()=>sprite(ctx,'npc-donkey',back.x,back.y-Math.abs(swing)*.9,47,mirror,-swing*.027,1);
     const porter=()=>sprite(ctx,'npc-porter',p.x,p.y-Math.abs(swing)*1.7,75,mirror,swing*.023,1);
     if(back.y>p.y){porter();donkey();}else{donkey();porter();}
-    if(active>=0){
-      const hint=hovered===active||first?'点灯入戏':keyboardFocus?'回车开演':'';
-      sign(ctx,active,time,true,completed.has(doors[active].key),hint);
-    }
+    if(active>=0)stageLabel(ctx,active,time,true,completed.has(doors[active].key),keyboardFocus&&hovered<0);
     ctx.restore();
   }
   function getState(){
     const p=position();
     return {selected,hovered,docked:node>=0&&node<doors.length?node:-1,key:doors[selected].key,
+      selection:point(doors[selected].x,doors[selected].y),
       moving: moving||plan.length>0, position:point(p.x,p.y), target:target?{...target}:null,
       completed:doors.filter(d=>completed.has(d.key)).map(d=>d.key), keyboardFocus};
   }

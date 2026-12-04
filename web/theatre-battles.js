@@ -3,7 +3,7 @@ import {clamp,pt,oval,line,curve,path,ring,stick,fan,light,glint,ink,cream,gold,
 
 const species=[['sea-crab','sea-shrimp','sea-turtle'],['fire-moth','fire-fox','fire-bull']];
 const patterns=[[[0,0],[1,0,1],[1,0,2]],[[0,1],[1,0,1],[0,1,2]]];
-const gates=['前方潮眼开了。走到浪心，点亮水纹或按空格收圈。','前方火门松了。走到扇边，点芭蕉扇或按空格平火。'];
+const gates=['点前方水纹，或走近后按空格收圈。','点前方芭蕉扇，或走近后按空格平火。'];
 export class Battle extends Stage{
   begin(){
     this.fire=this.id==='wukong';const family=Number(this.fire);
@@ -15,7 +15,7 @@ export class Battle extends Stage{
       return {id:i,key:species[family][kind],kind,x:home,home,y:floor,h:153+(kind===1?42:kind===2?111:0),
         hp:kind===2?5:kind===1?3:2,face:-1,clock:i*.51,rest:1.1+i*.24,windup:0,rush:0,blink:0,fade:0,tag:-1};
     });
-    this.phaseTo(0,'fight',this.fire?'点火怪挥棍，点地走位；点画面上方或按 ↑ 起跳。':'点水怪甩出乾坤圈，点地走位；点画面上方或按 ↑ 起跳。');
+    this.phaseTo(0,'fight',this.fire?'点火怪或按空格挥棍，点高处或按 ↑ 跳。':'点水怪或按空格掷圈，点高处或按 ↑ 跳。');
     this.refresh();
   }
   refresh(){
@@ -85,7 +85,7 @@ export class Battle extends Stage{
     this.hits++;this.wounds++;this.ward=1.22;this.stun=.22;
     this.playerX=clamp(this.playerX+61*d,165,1980);this.sound('wood');
     if(this.wounds>=3){this.wounds=0;this.ward=2;this.playerX=clamp(this.playerX+68*d,165,1980);this.sound('light');}
-    this.hint(this.fire?'看火纹先亮，再起跳越过低焰；按 ↓ 可躲高火。':'蟹钳先亮再扑。起跳越过浪头，落地可再出圈。');
+    this.hint(this.fire?'火纹亮起后跳过低焰，按 ↓ 躲高火。':'蟹钳亮起后跳过浪头，落地再掷圈。');
   }
   tick(dt,held){
     this.wait=Math.max(0,this.wait-dt);this.attack=Math.max(0,this.attack-dt);

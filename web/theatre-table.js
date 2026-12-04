@@ -4,8 +4,8 @@ const tones=['#e9b657','#6db6a2','#cc7b6c','#ddd0a3'];
 const phrases=[[0,2,1],[2,1,3],[1,3,0,2]];
 const marks=[0,2,1];
 const stations=[540,711,884,1053],stands=[633,821,1009];
-const qinCues=['隔墙琴声响起。走到书案前，点琴听第一个短句。','再往月门里走一程，点琴听第二句。','来到最后一架琴前，点琴听完整回应。'];
-const wujiaCues=['窑前相逢。走近王宝钏的案头，点她出示的信物。','再访寒窑。这次藏在袖里的，是另一件旧物。','听完最后一问，走到案前看清证物的轮廓。'];
+const qinCues=['点发亮的案头听第一句。','点发亮的案头听第二句。','点发亮的案头听完整琴句。'];
+const wujiaCues=['点案头看王宝钏的信物。','点案头看第二件信物。','点案头看最后一件信物。'];
 const giveMotions=[[1,0],[0,-1],[-1,0]];
 export class Chamber extends Stage{
   begin(){
@@ -18,20 +18,20 @@ export class Chamber extends Stage{
     this.queued=false;this.goal=null;this.walkSpeed=0;this.playerX=508;this.tableX=508;this.slowCamera=0;this.face=1;
     if(this.qin)this.listen();
     else{
-      this.phaseTo(1,'clue','看看对方手里的旧物。接下来从案上三件里取出相同的一件。');
+      this.phaseTo(1,'clue','记住对方手里的信物。');
       this.focus=pt(1077,474);this.sound('coin');
     }
   }
   listen(){
     this.demoIndex=-1;this.heldNote=-1;this.phaseTo(1,'listen',
-      this.index?'琴句再响一次，已答对的音仍然保留。':'先听，也看弦上依次亮起的位置；等渡过最后一音再回答。');
+      this.index?'再听一遍，已答对的音会保留。':'听琴句，记住亮起的琴弦顺序。');
     this.focus=pt(800,520);
   }
   chooseToken(i){
     if(i<0||i>=3)return;
-    if(i!==marks[this.act]){this.mistake=.75;this.selected=i;this.sound('wood');this.api.hint?.('对方轻轻摇头。再看袖边旧物的颜色和外轮廓。');return;}
-    this.sound('coin');this.picked=i;const text=['将旧物向右递给对方。','抬腕向上，举到灯下辨花纹。','向左回腕，让对方看清旧物背面。'][this.act];
-    this.phaseTo(3,'offer',text+' 拖动，或按对应方向键。');this.focus=pt(828,506);
+    if(i!==marks[this.act]){this.mistake=.75;this.selected=i;this.sound('wood');this.api.hint?.('再比对信物的颜色和轮廓。');return;}
+    this.sound('coin');this.picked=i;const text=['向右拖或按 → 递信物。','向上拖或按 ↑ 举起信物。','向左拖或按 ← 翻看信物背面。'][this.act];
+    this.phaseTo(3,'offer',text);this.focus=pt(828,506);
   }
   pluck(i){
     if(this.phase!=='reply'||i<0||i>3)return;
@@ -103,11 +103,11 @@ export class Chamber extends Stage{
         this.demoIndex=beat;this.ringAt=phrase[beat];this.ringLeft=.75;this.focus=pt(stations[this.ringAt],515);this.sound('qin'+this.ringAt);
       }
       if(this.age>.7+phrase.length*.91){
-        this.phaseTo(2,'reply','轮到你。按刚才的次序点弦、松手；键盘用 1 至 4，或左右选位后按空格。');
+        this.phaseTo(2,'reply','依次点弦或按 1–4，也可 ←/→ 选弦、空格确认。');
         this.focus=pt(stations[phrase[this.index]],515);
       }
     }else if(this.phase==='clue'&&this.age>1.92){
-      this.selectDown=-1;this.phaseTo(2,'choose','从案上三件中挑出相同的旧物。可点选，也可用 1 至 3 或左右与空格。');
+      this.selectDown=-1;this.phaseTo(2,'choose','点选相同的信物或按 1–3，也可 ←/→ 选择、空格确认。');
       this.focus=pt(stands[marks[this.act]],526);
     }else if(this.phase==='offer')this.stroke(horizontal(held)*158*dt,vertical(held)*158*dt);
   }

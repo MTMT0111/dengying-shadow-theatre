@@ -4,9 +4,9 @@ import {clamp,pt,path,oval,line,curve,lantern,coin,directions,light,ink,cream,go
 // The direction of each rod is local to the performer. Previous boat strokes
 // and the three notches already read survive reversing or releasing either rod.
 const book=[
-  [['turn',1,0,225,'向右拖一段，捻开渡娘重叠的腕影。键盘可按 →。'],['receive',0,-1,178,'童子提起了灯。向上拖或按 ↑，让渡娘的掌心托住灯耳。']],
-  [['plant',0,1,219,'船篙竖起来了。向下压篙或按 ↓，把船推离渡口。'],['recover',0,-1,174,'船已走出半程。向上收篙或按 ↑，把篙尖提出水面。'],['second',0,1,224,'再向下撑稳一篙，把童子送到对岸。']],
-  [['turnCoin',1,0,282,'童子递来系蓝线的铜钱。向右慢慢翻，沿口有三道锉痕。'],['liftLamp',0,-1,167,'桥头有只灯钩。向上托起灯环，让它和钩口一样高。'],['hang',1,0,171,'现在向右送腕，把灯环挂进虹桥的钩弯。']]
+  [['turn',1,0,225,'向右拖或按 → 转腕。'],['receive',0,-1,178,'向上拖或按 ↑ 接灯。']],
+  [['plant',0,1,219,'向下拖或按 ↓ 压篙。'],['recover',0,-1,174,'向上拖或按 ↑ 收篙。'],['second',0,1,224,'再向下拖或按 ↓ 撑篙。']],
+  [['turnCoin',1,0,282,'向右拖或按 → 翻看铜钱。'],['liftLamp',0,-1,167,'向上拖或按 ↑ 抬灯环。'],['hang',1,0,171,'向右拖或按 → 挂灯。']]
 ];
 function stageBridge(c,t){
   const deck=x=>708+91*((x-865)/610)**4, rib=x=>754+132*((x-865)/610)**2;
