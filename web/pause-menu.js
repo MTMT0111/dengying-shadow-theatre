@@ -1,5 +1,5 @@
 /** The host pauses time and sound before opening this keyboard-accessible paper menu. */
-export function createPauseMenu({root,names,completed,resume,leave,enter,restart}) {
+export function createPauseMenu({root,names,completed,resume,leave,enter,restart,settings}) {
   const title=root.querySelector('h2'), note=root.querySelector('p'), actions=root.querySelector('.pause-actions');
   let scene='map',view='main',pending=null,origin='main';
   function button(label,action,{quiet=false,disabled=false}={}){
@@ -21,6 +21,9 @@ export function createPauseMenu({root,names,completed,resume,leave,enter,restart
       button('重演本折',()=>confirm('restart'));
       button('回到戏图',()=>confirm('map'),{quiet:true});
     }
+    const audio=button('声音设置',settings,{quiet:true});
+    audio.setAttribute('aria-haspopup','dialog');
+    audio.setAttribute('aria-controls','audioDialog');
     focusFirst();
   }
   function chooseScene(){
@@ -68,5 +71,5 @@ export function createPauseMenu({root,names,completed,resume,leave,enter,restart
       event.preventDefault();if(!event.repeat)buttons.find(b=>b===document.activeElement)?.click();
     }
   }
-  return {open,close,exit,key,state:()=>({view,pending})};
+  return {open,close,exit,key,focus:focusFirst,state:()=>({view,pending})};
 }

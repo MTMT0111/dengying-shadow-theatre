@@ -11,14 +11,20 @@ html,body,#stage{width:100%;height:100%;margin:0;overflow:hidden}
 #loadBar{appearance:none;border:0;width:72px;height:2px;background:#756043;color:#ebcf9a}
 #loadBar::-webkit-progress-bar{background:#756043}#loadBar::-webkit-progress-value{background:#ebcf9a}#loadBar::-moz-progress-bar{background:#ebcf9a}
 #retry{background:#e5d2b3;color:#403023;border:1px solid #ab875f;padding:.45em 1em;font:inherit;cursor:pointer}
-#menuToggle{position:absolute;right:calc((100vw - min(100vw,177.777778vh))/2 + 16px);top:calc((100vh - min(100vh,56.25vw))/2 + 12px);padding:5px 13px;border:1px solid #bfa471;background:#e9d7afee;color:#58432c;font:22px "Theatre Kai",KaiTi,serif;cursor:pointer;border-radius:2px;box-shadow:0 1px 5px #2a201d40}
+.stage-actions{position:absolute;right:calc((100vw - min(100vw,177.777778vh))/2 + 16px);top:calc((100vh - min(100vh,56.25vw))/2 + 12px);display:flex;gap:6px}
+.stage-actions button{padding:5px 13px;border:1px solid #bfa471;background:#e9d7afee;color:#58432c;font:22px "Theatre Kai",KaiTi,serif;cursor:pointer;border-radius:2px;box-shadow:0 1px 5px #2a201d40}
+@media(max-width:900px),(max-height:506px){
+  /* Keep the narrow toolbar clear of the listening demo's stop button. */
+  #stage[data-scene="xixiang"] .stage-actions{right:calc(50% - min(28vw,49.777778vh))}
+  .stage-actions button{font-size:16px;padding:4px 8px}
+}
 #rest{position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:center;padding:clamp(12px,3vw,44px);background:#241b1426}
 .pause-paper{width:min(340px,90vw);max-height:calc(100vh - 28px);overflow:auto;padding:25px 22px;color:#503c29;background:linear-gradient(100deg,#cdb686 0,#f2e5c5 4%,#f1e5c9 91%,#d8c39a);border:1px solid #ae9363;box-shadow:0 4px 26px #1f181350,inset 5px 0 #a2855266,inset -5px 0 #a2855266;font:21px/1.5 "Theatre Kai",KaiTi,serif}
 .pause-paper h2{font-size:28px;font-weight:400;margin:0 0 14px;letter-spacing:.12em}
 .pause-paper p{margin:0 0 18px;font-size:18px;line-height:1.6;color:#745a40}
 .pause-actions{display:grid;gap:10px}
 .pause-actions button{font:inherit;cursor:pointer;min-height:44px;padding:6px 12px;border:1px solid #ac9367;border-radius:2px;background:#eee0bfc4;color:#503c29}
-.pause-actions button:hover,.pause-actions button:focus-visible,#menuToggle:focus-visible{outline:2px solid #874e36;outline-offset:2px;background:#f6eaca}
+.pause-actions button:hover,.pause-actions button:focus-visible,.stage-actions button:focus-visible{outline:2px solid #874e36;outline-offset:2px;background:#f6eaca}
 .pause-actions .quiet{background:transparent;border-color:#bfa87b;font-size:19px}
 .pause-actions button:disabled{cursor:default;opacity:.53}
 .pause-actions.scene-list{grid-template-columns:1fr 1fr}
@@ -26,4 +32,25 @@ html,body,#stage{width:100%;height:100%;margin:0;overflow:hidden}
 .pause-actions small{display:block;font-size:14px;color:#934b39}
 #stage[data-scene="baishe"] .pause-paper,#stage[data-scene="liangzhu"] .pause-paper{color:#354b43;border-color:#8e9a7d}
 @media(max-height:560px){.pause-paper{padding:13px 18px}.pause-actions{gap:6px}.pause-paper h2{margin-bottom:8px;font-size:24px}.pause-actions button{min-height:35px;padding:3px 9px}}
+.audio-paper{
+  width:min(360px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;
+  margin:auto;padding:clamp(14px,4vmin,24px);color:#503c29;font:20px/1.5 "Theatre Kai",KaiTi,serif;
+  background:linear-gradient(115deg,#e7cea0,#ffedc8 43%,#e6cea3);
+  border:1px solid #99764c;box-shadow:0 6px 45px #1a130f80;color-scheme:light;
+}
+.audio-paper::backdrop{background:#24190f94}
+.audio-paper h2{font-size:26px;font-weight:400;margin:0 0 10px;letter-spacing:.12em}
+.audio-channel{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:14px;
+  border-top:1px solid #9c7b56;font-size:18px;
+}
+.audio-channel label[for]{font-weight:600}
+.audio-switch{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;justify-self:end}
+.audio-switch input{width:19px;height:19px;margin:0}
+.audio-paper input{accent-color:#803e2b;cursor:pointer}
+.audio-paper input[type=range]{width:100%;min-width:0;height:32px;margin:0}
+.audio-paper input:focus-visible,.audio-paper button:focus-visible{outline:2px solid #803e2b;outline-offset:2px}
+.audio-channel span[id]{justify-self:end;min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.audio-paper form{margin-top:12px;text-align:right}
+.audio-paper button{min-height:44px;padding:5px 19px;font:inherit;cursor:pointer;border:1px solid #703d2a;background:#803e2b;color:#fff1c9}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

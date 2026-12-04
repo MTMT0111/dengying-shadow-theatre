@@ -23,13 +23,60 @@ let mode='loading',current='map',scene=null,map=null,act=0,paused=false,request=
 let pointer=null,askedFull=false,muted=read('dengying.muted.v1',false)===true;
 let previous=0,time=0,endTime=0;
 sound.mute(muted);
+const audioDialog=$('audioDialog'), soundSettings=$('soundSettings'), stageActions=$('stageActions');
+
+const audioKey = 'dengying.audio.v1';
+const savedAudio = read(audioKey, {});
+const audioControls = ['music', 'effects'].map(channel => {
+  const volume = $(channel + 'Volume'), enabled = $(channel + 'Enabled'), percent = $(channel + 'Percent');
+  const saved = savedAudio[channel];
+  const level = saved?.volume;
+  volume.value = Number.isFinite(level) ? Math.round(Math.max(0, Math.min(100, level))) : 100;
+  enabled.checked = saved?.enabled !== false;
+  for (const control of [volume, enabled]) control.addEventListener('input', () => {
+    applyAudioSettings();
+    save(audioKey, Object.fromEntries(audioControls.map(({channel, volume, enabled}) =>
+      [channel, {volume: volume.valueAsNumber, enabled: enabled.checked}])));
+  });
+  return {channel, volume, enabled, percent};
+});
+function applyAudioSettings() {
+  const levels = audioControls.map(({volume, enabled, percent}) => {
+    const value = volume.valueAsNumber;
+    percent.textContent = value + '%';
+    volume.setAttribute('aria-valuetext', percent.textContent);
+    return enabled.checked ? value / 100 : 0;
+  });
+  sound.setLevels(...levels);
+}
+applyAudioSettings();
+
+let audioOpener;
+function showAudioSettings(opener) {
+  if (audioDialog.open || mode === 'loading') return;
+  cancelInput();
+  audioOpener = opener;
+  // The guzheng transport follows the audio clock, so suspend it with the scene.
+  if (current === 'xixiang' && !paused) sound.pause(true);
+  else void sound.unlock();
+  audioDialog.showModal();
+}
+soundSettings.addEventListener('click', event => showAudioSettings(event.detail ? canvas : soundSettings));
+audioDialog.addEventListener('close', () => {
+  if (!paused && current === 'xixiang') sound.pause(false);
+  if (paused && !$('rest').contains(audioOpener)) menu.focus();
+  else if (!paused && mode === 'play') focusStage();
+  else audioOpener?.focus({preventScroll: true});
+});
+
 const menu=createPauseMenu({
   root:$('rest'),names,completed:seals,resume:()=>pause(false),
-  leave:()=>openMap(current),enter,restart:()=>enter(current)
+  leave:()=>openMap(current),enter,restart:()=>enter(current),
+  settings:e=>showAudioSettings(e.currentTarget)
 });
 
 function setMode(next){
-  mode=next;stage.dataset.mode=next;$('loading').hidden=next!=='loading';$('menuToggle').hidden=next==='loading';
+  mode=next;stage.dataset.mode=next;$('loading').hidden=next!=='loading';stageActions.hidden=next==='loading';
 }
 function cancelInput(){
   for(const code of keys)(mode==='map'?map:scene)?.key(code,false);
@@ -39,6 +86,7 @@ function focusStage(){canvas.focus({preventScroll:true});}
 function pause(value){
   if(!['play','map','end'].includes(mode))return;
   cancelInput();paused=value;sound.pause(value);
+  stageActions.inert=value;
   $('menuToggle').setAttribute('aria-expanded',String(value));
   if(value)menu.open(current);else{menu.close();focusStage();}
 }
@@ -49,7 +97,7 @@ function requestExit(){
 }
 $('menuToggle').onclick=()=>pause(!paused);
 function loading(key){
-  cancelInput();menu.close();paused=false;$('menuToggle').setAttribute('aria-expanded','false');sound.pause(false);current=key;stage.dataset.scene=key;scene=null;endTime=0;setMode('loading');
+  cancelInput();menu.close();paused=false;stageActions.inert=false;$('menuToggle').setAttribute('aria-expanded','false');sound.pause(false);current=key;stage.dataset.scene=key;scene=null;endTime=0;setMode('loading');
   $('loadBar').hidden=false;$('loadBar').value=0;$('retry').hidden=true;
   $('loadInk').style.backgroundImage=key==='map'?'none':'url("./assets/shadows/'+key+'.webp")';
   return ++request;
@@ -122,13 +170,16 @@ function input(code,down){
   receiver.key(code,down);
 }
 window.addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||mode==='loading')return;
+  if(audioDialog.open||e.altKey||e.ctrlKey||e.metaKey||mode==='loading')return;
   const k=e.code;
   if(k==='KeyP'){e.preventDefault();if(!e.repeat)pause(!paused);return;}
   if(k==='Backspace'){e.preventDefault();if(!e.repeat)requestExit();return;}
   if(paused){menu.key(e);return;}
   if(k==='Escape'){e.preventDefault();if(!e.repeat)pause(true);return;}
-  if(e.target instanceof HTMLButtonElement)return;
+  if(k==='KeyO'&&(e.target===canvas||e.target===soundSettings)){
+    if(!e.repeat)showAudioSettings(e.target);
+    return;
+  }
   if(k==='KeyM'){
     if(!e.repeat){muted=!muted;sound.mute(muted);save('dengying.muted.v1',muted);}return;
   }
@@ -139,6 +190,7 @@ window.addEventListener('keydown',e=>{
       else if(document.webkitFullscreenElement)document.webkitExitFullscreen();else void full();
     }return;
   }
+  if(e.target instanceof HTMLButtonElement)return;
   if(mode==='end'){if(['Space','Enter','KeyJ'].includes(k)){e.preventDefault();if(!e.repeat)openMap(current);}return;}
   const tab=mode==='map'&&k==='Tab',digit=/^(Digit|Numpad)[1-7]$/.test(k);
   if(!tab&&!digit&&!controls.has(k))return;
@@ -169,7 +221,7 @@ canvas.addEventListener('pointercancel',e=>{if(e.pointerId===pointer)cancelInput
 
 function frame(now){
   const dt=previous?Math.min(.09,(now-previous)/1000):0;previous=now;
-  if(!paused&&!document.hidden){
+  if(!paused&&!audioDialog.open&&!document.hidden){
     time+=dt;
     if(mode==='play')scene.update(dt,keys);else if(mode==='map')map.update(dt,keys);
     else if(mode==='end'&&(endTime-=dt)<=0)void openMap(current);

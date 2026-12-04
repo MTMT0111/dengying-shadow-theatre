@@ -18,7 +18,10 @@
     <div id="loadInk" aria-hidden="true"></div><progress id="loadBar" max="1" value="0"></progress>
     <button id="retry" hidden>重新展开</button>
   </div>
-  <button id="menuToggle" type="button" aria-label="暂停菜单" aria-haspopup="dialog" aria-expanded="false" title="暂停 · Esc / P" hidden>歇场</button>
+  <div class="stage-actions" id="stageActions" hidden>
+    <button id="soundSettings" type="button" aria-haspopup="dialog" aria-controls="audioDialog" aria-keyshortcuts="O" title="声音设置 · O">声音设置</button>
+    <button id="menuToggle" type="button" aria-label="暂停菜单" aria-haspopup="dialog" aria-expanded="false" title="暂停 · Esc / P">歇场</button>
+  </div>
   <div id="rest" hidden>
     <section class="pause-paper" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
       <h2 id="pauseTitle">歇一歇</h2>
@@ -27,6 +30,22 @@
     </section>
   </div>
   <div id="travelStatus" class="sr" role="status"></div>
+  <dialog id="audioDialog" class="audio-paper" aria-labelledby="audioTitle">
+    <h2 id="audioTitle">声音设置</h2>
+    <div class="audio-channel">
+      <label for="musicVolume">背景音乐音量</label>
+      <label class="audio-switch"><input id="musicEnabled" type="checkbox" checked autofocus>开启<span class="sr">背景音乐</span></label>
+      <input id="musicVolume" type="range" min="0" max="100" value="100">
+      <span id="musicPercent" aria-hidden="true">100%</span>
+    </div>
+    <div class="audio-channel">
+      <label for="effectsVolume">音效音量</label>
+      <label class="audio-switch"><input id="effectsEnabled" type="checkbox" checked>开启<span class="sr">音效</span></label>
+      <input id="effectsVolume" type="range" min="0" max="100" value="100">
+      <span id="effectsPercent" aria-hidden="true">100%</span>
+    </div>
+    <form method="dialog"><button id="closeSoundSettings">完成</button></form>
+  </dialog>
 </main>
 <script type="module" src="./host.js"></script>
 </body>
