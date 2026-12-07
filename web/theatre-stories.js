@@ -1,7 +1,7 @@
-import { Stage, actionKeys, vertical } from './theatre-base.js';
+import { Stage, actionKeys, vertical, horizontal } from './theatre-base.js';
 import { pt, oval, clamp, toward, book, line, curve, leaf, path } from './theatre-ink.js';
 import { libretti, poems, stations } from './story-libretto.js';
-import { drawDialogue, drawTask, cueAt, prop, goldenVeil, monk, pairedWings } from './story-paint.js';
+import { drawDialogue, drawVerse, drawPaired, drawTask, cueAt, prop, goldenVeil, monk, pairedWings } from './story-paint.js';
 
 const floorLines = { liangzhu: [710, 716, 696], wjiapo: [727, 720, 684], baishe: [729, 701, 730] };
 const places = {
@@ -50,6 +50,171 @@ const archiveLimit = 128;
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
 const isLine = (value) => typeof value === 'string' && value.length <= 160;
+
+/* ---- 灯下认夫 -------------------------------------------------------------
+   Three men stand behind a lit paper screen. The lamp is the only thing that
+   reveals a detail; the blue cloth in 王宝钏's hand is the thing to match. */
+const shadowX = [520, 800, 1080];
+/* A second, softer cut: profile heads, a flared robe and separate sleeve so the
+   three men read as shadow puppets rather than pictograms. */
+function shadowMan2(c, x, feet, h, type, t, lit) {
+  const s = h / 380, sway = Math.sin(t * .85 + type * 1.9) * 2.6;
+  c.save();
+  c.translate(x + sway, feet);
+  c.scale(s, s);
+  const ink = '#231a16';
+  const edge = 'rgba(240,196,120,' + (.14 + .42 * lit) + ')';
+  const fill = (p, stroke = edge, width = 1.3) => {
+    c.fillStyle = ink;
+    c.fill(p);
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.stroke(p); }
+  };
+  const P = (...pts) => {
+    const p = new Path2D();
+    pts.forEach(([mx, my], i) => i ? p.lineTo(mx, my) : p.moveTo(mx, my));
+    return p;
+  };
+  // Boots.
+  fill(P([-34, 0], [-8, 0], [-10, -20], [-34, -20]));
+  fill(P([8, 0], [36, 0], [32, -22], [10, -22]));
+  // Robe, flared at the hem, narrow at the waist.
+  const robe = new Path2D();
+  robe.moveTo(-52, -14);
+  robe.bezierCurveTo(-46, -70, -40, -118, -34, -156);
+  robe.bezierCurveTo(-38, -206, -33, -252, -25, -278);
+  robe.lineTo(26, -278);
+  robe.bezierCurveTo(32, -242, 34, -196, 33, -156);
+  robe.bezierCurveTo(40, -108, 48, -56, 56, -14);
+  robe.lineTo(40, -8);
+  robe.bezierCurveTo(22, -16, -22, -16, -40, -8);
+  robe.closePath();
+  fill(robe);
+  // Sash and hem cuts.
+  line(c, -32, -162, 32, -158, 'rgba(217,177,111,.38)', 2.6);
+  line(c, -30, -150, 30, -146, 'rgba(40,28,22,.9)', 2);
+  for (let k = 0; k < 3; k++)
+    curve(c, [-44 + k * 4, -40 - k * 9], [-12, -24 - k * 10], [16, -24 - k * 10], [48 - k * 5, -38 - k * 9], 'rgba(214,172,108,.18)', 1.2);
+  // Sleeve and hand.
+  const sleeve = new Path2D();
+  if (type === 1) {
+    sleeve.moveTo(-22, -272);
+    sleeve.bezierCurveTo(-40, -262, -52, -242, -58, -218);
+    sleeve.bezierCurveTo(-60, -206, -50, -198, -44, -206);
+    sleeve.bezierCurveTo(-38, -224, -30, -246, -14, -258);
+    sleeve.closePath();
+  } else {
+    sleeve.moveTo(-22, -272);
+    sleeve.bezierCurveTo(-42, -260, -56, -238, -58, -210);
+    sleeve.bezierCurveTo(-58, -198, -48, -192, -44, -202);
+    sleeve.bezierCurveTo(-40, -224, -30, -244, -14, -258);
+    sleeve.closePath();
+  }
+  fill(sleeve);
+  // Hands.
+  oval(c, type === 1 ? -60 : -52, type === 1 ? -204 : -196, 6, 5, ink, edge, 1);
+  // A second arm behind the body.
+  const backArm = new Path2D();
+  backArm.moveTo(24, -272);
+  backArm.bezierCurveTo(38, -252, 44, -224, 40, -198);
+  backArm.bezierCurveTo(38, -188, 48, -186, 50, -196);
+  backArm.bezierCurveTo(54, -226, 48, -254, 34, -274);
+  backArm.closePath();
+  fill(backArm, 'rgba(240,196,120,.14)', 1);
+  oval(c, 48, -192, 5, 4.6, ink, edge, 1);
+  // A prop in the near hand gives each man a different outline.
+  if (type === 0) {
+    oval(c, -62, -204, 30, 30, ink, 'rgba(228,186,116,.52)', 2.4);
+    oval(c, -62, -204, 21, 21, null, 'rgba(165,122,74,.42)', 1.5);
+    oval(c, -62, -204, 5, 5, '#c99a55');
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3;
+      line(c, -62 + Math.cos(a) * 23, -204 + Math.sin(a) * 23, -62 + Math.cos(a) * 29, -204 + Math.sin(a) * 29, 'rgba(210,168,102,.4)', 1.2);
+    }
+  } else if (type === 1) {
+    line(c, -64, -200, -88, -64, ink, 5);
+    line(c, -64, -200, -88, -64, 'rgba(218,176,110,.25)', 1.2);
+    line(c, -78, -120, -60, -127, 'rgba(196,156,96,.55)', 3);
+  } else {
+    line(c, 51, -190, 59, 0, ink, 3.6);
+    line(c, 51, -190, 59, 0, 'rgba(206,166,104,.2)', 1);
+  }
+  // Neck and profile head.
+  fill(P([-9, -292], [9, -292], [9, -278], [-9, -278]));
+  const head = new Path2D();
+  head.moveTo(-8, -292);
+  head.bezierCurveTo(-16, -296, -18, -304, -18, -312);
+  head.lineTo(-27, -318);
+  head.lineTo(-18, -322);
+  head.bezierCurveTo(-20, -334, -10, -346, 2, -350);
+  head.bezierCurveTo(16, -352, 26, -340, 26, -326);
+  head.lineTo(24, -304);
+  head.bezierCurveTo(23, -296, 16, -292, 8, -292);
+  head.closePath();
+  fill(head);
+  // Beard for the soldier, longer for the traveller.
+  if (type === 1) {
+    const beard = new Path2D();
+    beard.moveTo(-16, -312); beard.bezierCurveTo(-22, -296, -14, -282, -2, -280);
+    beard.bezierCurveTo(4, -286, 6, -298, 2, -308); beard.closePath();
+    fill(beard, null);
+  }
+  // Headwear.
+  if (type === 0) {
+    const helm = new Path2D();
+    helm.moveTo(-26, -326);
+    helm.bezierCurveTo(-24, -350, -6, -362, 8, -358);
+    helm.bezierCurveTo(22, -354, 28, -340, 26, -326);
+    helm.lineTo(18, -322); helm.lineTo(-18, -322); helm.closePath();
+    fill(helm);
+    curve(c, [6, -360], [10, -378], [22, -386], [30, -392], 'rgba(201,160,95,.7)', 2.6);
+    line(c, 8, -360, 12, -390, 'rgba(150,112,65,.8)', 1.6);
+    line(c, 24, -330, 34, -300, 'rgba(201,160,95,.35)', 1.4);
+  } else if (type === 1) {
+    oval(c, 12, -352, 9, 9, ink, edge, 1.1);
+    line(c, -16, -324, 22, -320, 'rgba(213,172,105,.48)', 2);
+  } else {
+    const hat = new Path2D();
+    hat.moveTo(-44, -340); hat.lineTo(0, -366); hat.lineTo(44, -340);
+    hat.lineTo(30, -332); hat.lineTo(-30, -332); hat.closePath();
+    fill(hat);
+    oval(c, 0, -338, 12, 14, ink, edge, 1);
+  }
+  // Details the lamp reveals.
+  if (lit > .02) {
+    c.save();
+    c.globalAlpha = lit;
+    if (type === 0) {
+      oval(c, -56, -206, 26, 26, null, 'rgba(230,190,120,.65)', 2.4);
+      oval(c, -56, -206, 18, 18, null, 'rgba(160,118,72,.55)', 1.5);
+      oval(c, -56, -206, 4, 4, '#d8a55b');
+      oval(c, 0, -170, 6, 6, '#d9a652', '#f3d38d', 1.3);
+    } else if (type === 1) {
+      c.save();
+      c.translate(-8, -216);
+      c.rotate(-.1);
+      c.fillStyle = '#3f647f';
+      c.fillRect(-11, -16, 23, 31);
+      c.strokeStyle = '#a9c9d8';
+      c.lineWidth = 1.6;
+      c.strokeRect(-11, -16, 23, 31);
+      for (let k = 0; k < 3; k++) line(c, -8, -10 + k * 9, 9, -8 + k * 9, '#e2eef0', 1);
+      c.restore();
+      // The split cuff that matches the loose thread on the swatch.
+      line(c, -60, -206, -66, -194, 'rgba(226,238,240,.55)', 1.6);
+      line(c, -56, -208, -62, -196, 'rgba(226,238,240,.3)', 1);
+    } else {
+      oval(c, 2, -196, 6, 9, '#5f8a6d', '#a9cfb4', 1.3);
+      line(c, 2, -205, 2, -214, '#b08a54', 1.6);
+    }
+    c.restore();
+  }
+  // Joint pins.
+  c.globalAlpha = .38;
+  oval(c, -24, -270, 3.2, 3.2, '#e0b26a');
+  oval(c, -56, -212, 2.8, 2.8, '#e0b26a');
+  c.globalAlpha = 1;
+  c.restore();
+}
 function restoreCheckpoint(key, data) {
   if (!isRecord(data) || data.version !== checkpointVersion || data.key !== key) return null;
   const { act, flags, log, poetry, mistakes, barrierMisses, passed, inventory, actions } = data;
@@ -199,6 +364,8 @@ export class Story extends Stage {
     this.passed ??= 0;
     this.inventory ??= new Set();
     this.actions ??= [];
+    this.wrongChoices ??= new Set();
+    this.hoverIndex = -1;
     [this.playerX, this.mateX] = places[this.id][this.act];
     this.mateStride = 0;
     this.mateSpeed = 0;
@@ -267,7 +434,19 @@ export class Story extends Stage {
     this.choice = 0;
     this.picked = -1;
     this.verseState = this.node.kind === 'verse' ? 'ask' : '';
+    if (this.node.kind === 'verse') {
+      this.wrongChoices = new Set();
+      this.wrongAt = -9;
+    }
     this.quest = stations[this.id][this.act][id] ?? null;
+    if (this.id === 'wjiapo' && id === 'identify') {
+      this.mode = 'silhouette';
+      this.anchor = { ...this.quest };
+      this.sil = { lamp: 800, wrong: new Set(), flash: 0, picked: -1 };
+      this.note('移灯照影，认出平贵');
+      this.focusTarget();
+      return;
+    }
     if (this.barrier) {
       this.gate = 0;
       this.activateGate();
@@ -320,6 +499,122 @@ export class Story extends Stage {
   notice(msg) {
     this.toast = msg;
     this.toastLife = 1.8;
+  }
+  pickSilhouette(index) {
+    const s = this.sil;
+    if (!s || s.wrong.has(index) || s.picked >= 0) return;
+    if (index === 1) {
+      s.picked = index;
+      this.actions.push('灯下认夫');
+      this.inventory.delete('旧袖');
+      this.sound(this.act === 2 ? 'finish' : 'qin1');
+      this.goto('own');
+      if (this.mode === 'explore') {
+        this.mode = 'dialogue';
+        this.open();
+      }
+      return;
+    }
+    s.wrong.add(index);
+    s.flash = .5;
+    this.mistakes++;
+    this.sound('wood');
+    this.notice('不是他');
+  }
+  paintSilhouette(c) {
+    const s = this.sil, t = this.time, lamp = s.lamp;
+    c.save();
+    c.fillStyle = 'rgba(24,17,12,.34)';
+    c.fillRect(0, 0, 1600, 900);
+    // The lit paper screen.
+    const x = 320, y = 200, w = 960, h = 452;
+    const glow = c.createRadialGradient(lamp, 430, 40, lamp, 430, 430);
+    glow.addColorStop(0, '#ffdf9f');
+    glow.addColorStop(.55, '#eec37c');
+    glow.addColorStop(1, '#b9834b');
+    c.save();
+    c.shadowColor = '#1a100b88';
+    c.shadowBlur = 28;
+    c.shadowOffsetY = 10;
+    c.fillStyle = glow;
+    c.fillRect(x, y, w, h);
+    c.restore();
+    // Paper grain and a soft edge.
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w, h);
+    c.clip();
+    for (let i = 0; i < 40; i++) {
+      const yy = y + (i * 37 % h);
+      line(c, x, yy, x + w, yy + 3, 'rgba(120,86,48,.05)', 1);
+    }
+    c.restore();
+    c.strokeStyle = 'rgba(90,60,34,.45)';
+    c.lineWidth = 2;
+    c.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    // Frame posts.
+    c.fillStyle = '#4b3123';
+    c.fillRect(x - 14, y - 12, 16, h + 24);
+    c.fillRect(x + w - 2, y - 12, 16, h + 24);
+    c.fillRect(x - 18, y + h - 6, w + 36, 16);
+    c.fillRect(x - 18, y - 14, w + 36, 12);
+    // The pool of light lies on the paper; the men are cut out in front of it.
+    c.globalCompositeOperation = 'lighter';
+    const pool = c.createRadialGradient(lamp, 520, 10, lamp, 520, 250);
+    pool.addColorStop(0, 'rgba(255,224,154,.40)');
+    pool.addColorStop(.5, 'rgba(255,196,108,.12)');
+    pool.addColorStop(1, 'rgba(255,180,90,0)');
+    c.fillStyle = pool;
+    c.fillRect(lamp - 260, 260, 520, 560);
+    c.globalCompositeOperation = 'source-over';
+    // Three candidates.
+    for (let i = 0; i < 3; i++) {
+      if (s.wrong.has(i)) {
+        c.save();
+        c.globalAlpha = .14;
+        shadowMan2(c, shadowX[i], 646, 412, i, t, 0);
+        c.restore();
+        c.save();
+        c.strokeStyle = 'rgba(146,58,44,.62)';
+        c.lineWidth = 7;
+        c.lineCap = 'round';
+        line(c, shadowX[i] - 62, 286, shadowX[i] + 62, 598, 'rgba(146,58,44,.62)', 7);
+        line(c, shadowX[i] + 62, 286, shadowX[i] - 62, 598, 'rgba(146,58,44,.62)', 7);
+        c.restore();
+        continue;
+      }
+      const lit = clamp(1 - Math.abs(lamp - shadowX[i]) / 240, 0, 1);
+      shadowMan2(c, shadowX[i], 646, 412, i, t, lit);
+    }
+    // The lamp itself, held at the near edge of the screen.
+    const lx = clamp(lamp, 340, 1260), ly = 648;
+    line(c, lx + 34, ly + 48, lx + 10, ly + 4, '#5c3d28', 4);
+    line(c, lx + 34, ly + 48, lx + 10, ly + 4, 'rgba(206,164,100,.35)', 1.2);
+    oval(c, lx, ly - 2, 19, 9, '#b9894f', '#6b4328', 2);
+    oval(c, lx, ly - 8, 16, 5, '#e7bd76', '#8b5a33', 1.4);
+    oval(c, lx - 2, ly - 30, 5, 11, '#ffe6a8');
+    c.fillStyle = 'rgba(255,228,154,.55)';
+    c.beginPath();
+    c.ellipse(lx - 2, ly - 32, 6 + Math.sin(t * 9) * .8, 13 + Math.sin(t * 7) * 1.6, 0, 0, Math.PI * 2);
+    c.fill();
+    // The clue travels with the lamp: the blue cloth in her hand.
+    c.save();
+    c.translate(lx - 58, ly + 30);
+    c.rotate(-.16 + Math.sin(t * .8) * .03);
+    line(c, 21, -30, 62, -36, 'rgba(120,84,48,.7)', 1.4);
+    c.fillStyle = '#3f647f';
+    c.fillRect(-21, -30, 42, 36);
+    c.strokeStyle = '#9dc0d2';
+    c.lineWidth = 1.4;
+    c.strokeRect(-21, -30, 42, 36);
+    for (let k = 0; k < 4; k++) line(c, 13, -25 + k * 9, 21, -24 + k * 9, '#e2eef0', 1);
+    c.restore();
+    // One short cue, no paragraph.
+    c.fillStyle = 'rgba(247,230,193,.86)';
+    c.font = '21px "Theatre Kai",KaiTi,STKaiti,serif';
+    c.textAlign = 'center';
+    c.fillText('移灯照影', 800, 92);
+    c.restore();
   }
   interact() {
     if (!this.canAct) {
@@ -386,7 +681,7 @@ export class Story extends Stage {
     return {
       who: n.who,
       text: read(n.text, this.flags),
-      vertical: ['identify', 'own', 'clear', 'sky', 'after'].includes(this.nodeId),
+      vertical: false,
       options: n.options?.map((o) => o.label) || ['继续']
     };
   }
@@ -428,6 +723,7 @@ export class Story extends Stage {
   }
   next(index) {
     if (this.mode !== 'dialogue') return;
+    if (this.node?.kind === 'verse' && this.verseState !== 'paired' && this.wrongChoices?.has(index)) return;
     if (this.logOffset) {
       this.logOffset = 0;
       return;
@@ -454,7 +750,11 @@ export class Story extends Stage {
       this.archive();
       if (v.options[index] !== v.last) {
         this.mistakes++;
-        this.verseState = 'retry';
+        this.wrongChoices.add(index);
+        this.wrongAt = this.time;
+        let next = (index + 1) % v.options.length;
+        while (this.wrongChoices.has(next) && next !== index) next = (next + 1) % v.options.length;
+        this.choice = next;
         this.sound('wood');
       } else {
         this.verseState = 'paired';
@@ -514,6 +814,17 @@ export class Story extends Stage {
   }
   edge(code) {
     this.inputStyle = 'keyboard';
+    if (this.mode === 'silhouette') {
+      const pick = /^(?:Digit|Numpad)([1-3])$/.exec(code);
+      if (pick) this.pickSilhouette(Number(pick[1]) - 1);
+      else if (actionKeys.includes(code)) {
+        let nearest = 0;
+        for (let i = 1; i < 3; i++)
+          if (Math.abs(shadowX[i] - this.sil.lamp) < Math.abs(shadowX[nearest] - this.sil.lamp)) nearest = i;
+        this.pickSilhouette(nearest);
+      }
+      return;
+    }
     if (this.mode === 'explore') {
       if (actionKeys.includes(code)) this.interact();
       return;
@@ -552,6 +863,12 @@ export class Story extends Stage {
   }
   down(x, y) {
     this.inputStyle = 'pointer';
+    if (this.mode === 'silhouette') {
+      const index = shadowX.findIndex((sx) => Math.abs(sx - x) < 96 && y > 260 && y < 680);
+      if (index >= 0) this.pickSilhouette(index);
+      else this.sil.lamp = clamp(x, 340, 1260);
+      return;
+    }
     if (this.mode === 'dialogue') {
       const b = this.boxes.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
       if (b?.id === 'previous') {
@@ -597,6 +914,23 @@ export class Story extends Stage {
       this.depth = clamp(y - this.lane, -13, 13);
     }
   }
+  hover(x, y) {
+    if (this.mode === 'silhouette') {
+      this.sil.lamp = clamp(x, 340, 1260);
+      return (
+        y > 260 &&
+        y < 680 &&
+        shadowX.some((sx, i) => !this.sil.wrong.has(i) && Math.abs(sx - x) < 96)
+      );
+    }
+    if (this.mode !== 'dialogue' || this.logOffset) {
+      this.hoverIndex = -1;
+      return false;
+    }
+    const box = this.boxes.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+    this.hoverIndex = box?.id === 'option' ? box.index : -1;
+    return Boolean(box);
+  }
   cancelAction() {
     this.goal = null;
   }
@@ -604,6 +938,12 @@ export class Story extends Stage {
     this.flashHand = Math.max(0, (this.flashHand || 0) - dt);
     this.cool = Math.max(0, this.cool - dt);
     this.toastLife = Math.max(0, this.toastLife - dt);
+    if (this.mode === 'silhouette') {
+      this.sil.lamp = clamp(this.sil.lamp + horizontal(held) * dt * 540, 340, 1260);
+      this.sil.flash = Math.max(0, this.sil.flash - dt);
+      this.walkSpeed = 0;
+      return;
+    }
     if (this.mode === 'explore') {
       const old = this.playerX;
       this.walk(dt, held, 268);
@@ -661,6 +1001,10 @@ export class Story extends Stage {
       mx = this.mateX,
       screenX = this.screen(px),
       screenMate = this.screen(mx);
+    if (this.mode === 'silhouette') {
+      this.paintSilhouette(c);
+      return;
+    }
     const sea = this.id === 'baishe',
       away = this.wingTime === null ? 0 : clamp((t - this.wingTime) / 1.45, 0, 1);
     const monkWorld = this.monkX ?? [1160, 1480, 640][this.act];
@@ -731,20 +1075,31 @@ export class Story extends Stage {
         { x: screenMate, y: feet - mateH * 0.9 }
       ];
     if (sea) faces.push({ x: this.screen(monkWorld), y: feet - 267 });
-    const panel = drawDialogue(c, this.id, ca, {
-      shown: this.logOffset ? textLength(ca) : this.ink,
-      selected: this.choice,
-      previous: this.log.length > this.logOffset,
-      history: !!this.logOffset,
-      detachable: true,
-      faces,
-      speakerX:
-        ca.who === '法海'
-          ? this.screen(monkWorld)
-          : ['许仙', '王宝钏', '梁山伯'].includes(ca.who)
-            ? screenX
-            : screenMate
-    });
+    const panel =
+      n.kind === 'verse' && this.verseState === 'paired'
+        ? drawPaired(c, this.id, ca, { time: this.time })
+        : n.kind === 'verse' && ca.options?.length > 1
+        ? drawVerse(c, this.id, ca, {
+            selected: this.choice,
+            hover: this.hoverIndex,
+            wrong: this.wrongChoices,
+            time: this.time
+          })
+        : drawDialogue(c, this.id, ca, {
+            shown: this.logOffset ? textLength(ca) : this.ink,
+            selected: this.choice,
+            hover: this.hoverIndex,
+            previous: this.log.length > this.logOffset,
+            history: !!this.logOffset,
+            detachable: true,
+            faces,
+            speakerX:
+              ca.who === '法海'
+                ? this.screen(monkWorld)
+                : ['许仙', '王宝钏', '梁山伯'].includes(ca.who)
+                  ? screenX
+                  : screenMate
+          });
     this.boxes = panel.buttons;
     this.bounds = panel.bounds;
   }

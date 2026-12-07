@@ -204,6 +204,7 @@ async function enter(key,{fromStart=false}={}){
         $('curtainTitle').focus({preventScroll:true});
       }
     });
+    if(location.search.includes('debug'))window.__dengyingScene=scene;
     if(!openedShow){openedShow=true;save(introKey,true);}
     setMode('play');$('travelStatus').textContent=names[key];focusStage();
   }catch(error){failed(error,id);}
@@ -287,7 +288,10 @@ canvas.addEventListener('pointermove',e=>{
       camera.panMap((e.clientX-g.x)*canvas.width/r.width,(e.clientY-g.y)*canvas.height/r.height);
       g.x=e.clientX;g.y=e.clientY;g.dragged=true;map.hover(-200,-200);
     }else if(e.pointerType!=='touch')canvas.style.cursor=map.hover(...coords(e))?'pointer':'default';
-  }else if(mode==='play'&&pointer===e.pointerId)scene.move(...coords(e));
+  }else if(mode==='play'){
+    if(pointer===e.pointerId)scene.move(...coords(e));
+    else if(e.pointerType!=='touch')canvas.style.cursor=scene.hover?.(...coords(e))?'pointer':'default';
+  }
 });
 canvas.addEventListener('pointerleave',()=>{if(mode==='map')map?.hover(-200,-200);});
 canvas.addEventListener('pointerup',e=>{

@@ -58,17 +58,17 @@ const actionLine = (who,text,to) => ({kind:'walk',who,text,to});
 export const libretti = {
   liangzhu: [
     {
-      start: line('祝英台', '梁兄，明儿我便要辞别书院。陪我对几句诗，好么？',
-        [option('英台请出上句', 'collar', {invite: 'playful'}), option('把书收起，凭记性来', 'collar', {invite: 'memory'})]),
+      start: line('祝英台', '梁兄，明儿我便辞别书院。陪我对几句诗。',
+        [option('请出上句', 'collar', {invite: 'playful'}), option('凭记性来', 'collar', {invite: 'memory'})]),
       collar: verse(0, 'desk'),
-      desk: actionLine('梁山伯', s=>s.invite==='memory'?'教我猜中了。且看看你案上压着什么？':'你不说，我也不追问。过去瞧瞧书案吧。', 'grind'),
+      desk: actionLine('梁山伯', s=>s.invite==='memory'?'教我猜中了。看看你案上压着什么？':'过去瞧瞧书案。', 'grind'),
       guest: verse(1, 'guestTalk'),
-      goodbye: line('梁山伯', '这张书案我替你看着。明早山门前，我送你一程。',
+      goodbye: line('梁山伯', '书案我替你看着。明早山门前送你。',
         [option('合上书卷', '@end')], 'closebook'),
       grind: verse(5, 'lotus'),
       lotus: verse(6, 'guest'),
       bird: verse(7, 'goodbye'),
-      guestTalk: line('祝英台', '《鹿鸣》是宴客的雅乐。乡里的歌称风，宗庙祭歌称颂。咱们今日拿雅乐待同窗。',
+      guestTalk: line('祝英台', '《鹿鸣》是宴客的雅乐。今日便拿雅乐待同窗。',
         [option('翻到雎鸠的一页', 'bird')])
     },
     {
@@ -101,15 +101,15 @@ export const libretti = {
   ],
   wjiapo: [
     {
-      start: line('王宝钏', '平贵从军西去，一别十八年。前些日子托雁捎书，也不知他收到了没有。',
+      start: line('王宝钏', '平贵从军，一别十八年。托雁捎书，不知他收到没有。',
         [option('先拾起落下的家书', 'scrap')]),
-      ask: line('行路人', '大嫂，请借问，薛平贵的寒窑往哪里走？',
+      ask: line('行路人', '大嫂，薛平贵的寒窑往哪走？',
         [option('他是我丈夫，你认得他？', 'letter', {stance: 'hope'}), option('你先说，问他做什么？', 'guard', {stance: 'guard'})]),
       letter: line('行路人', '我从西凉来。他说长安有人等。你那封书，是拿什么写的？',
         [option('到坡口瞧瞧', 'prints')]),
-      guard: line('行路人', '我替故人捎句话。十八年过去了，他怕你早忘了他。',
+      guard: line('行路人', '我替故人捎话。十八年，他怕你忘了他。',
         [option('先弄清他的来路', 'prints')]),
-      answer: line('王宝钏', s=>s.stance==='hope'?'血书是我写的。若你真的认识平贵，请说他身在何处！':'我自己守的窑、自己等的人，何须向陌生人交代。',
+      answer: line('王宝钏', s=>s.stance==='hope'?'血书是我写的。你若认得平贵，说他在何处！':'我守的窑、等的人，何须向你交代。',
         [option('提篮回窑', 'retreat')]),
       retreat: actionLine('王宝钏', '他嘴上说替人传话，却只管打听我。我得回窑去。', '@end'),
       scrap: line('王宝钏', '昨夜一阵风，把旧信带进了荠菜丛。折痕里还有那年灶边的灰。',
@@ -120,7 +120,7 @@ export const libretti = {
     {
       start: line('薛平贵', '宝钏，门外是薛平贵。我在西凉接到你的血书，赶了三关才回来。',
         [option('先说清方才为何试我', 'apology', {proof: 'apology'}), option('门不开。说一件窑里的旧事', 'stitch', {proof: 'stitch'})]),
-      apology: line('薛平贵', '十八年认不清面貌，我偏还要试你的心。那问路人就是我，是我轻慢了你。',
+      apology: line('薛平贵', '十八年认不清面貌，还试你的心。问路人就是我，是我轻慢了你。',
         [option('再问临行的一夜', 'night')]),
       stitch: line('薛平贵', '窑顶漏雨，你拿针替我缝好军衣，自己的袖口却还开着线。',
         [option('把窑门留一道缝', 'night')]),
@@ -129,7 +129,7 @@ export const libretti = {
       sleeve: actionLine('薛平贵', '缝在袖里的，是你舍不得扔的蓝布。你把两边的断口凑一凑。', 'identify'),
       identify: line('王宝钏', s=>s.proof==='apology'?'两针一长一短，是我的针脚。平贵，你抬起头，让我好好看看！':'两针一长一短，是我的针脚。你真是平贵！先前假装不识我，又是为何？',
         [option('让他说完', 'own')]),
-      own: line('薛平贵', '原是我心虚。让你等了十八年，倒拿话来试你。宝钏，我给你赔礼。',
+      own: line('薛平贵', '是我心虚。让你等了十八年，还拿话试你。宝钏，我赔礼。',
         [option('收起旧袖，开门', '@end')], 'bow'),
       needle: line('王宝钏', '这一块补丁是我当年裁剩的。若对得上军衣上的断边，我便认。',
         [option('带去比一比', 'sleeve')])

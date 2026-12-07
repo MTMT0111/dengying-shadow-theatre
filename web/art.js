@@ -219,6 +219,9 @@ function atmosphere(g, mood, t, travel) {
   if (['blossoms','butterflies','leaves','willow'].includes(mood)) {
     petals(g,t,travel,mood==='leaves'||mood==='willow');
   }
+  if (mood==='fire') fireAir(g,t,travel);
+  if (mood==='willow') willowSway(g,t);
+  if (mood==='temple'||mood==='moon'||mood==='window') leafFall(g,t,travel);
   if (mood==='clouds'||mood==='cave'||mood==='palace') {
     g.save();
     for(let i=0;i<7;i++){
@@ -242,6 +245,137 @@ function atmosphere(g, mood, t, travel) {
     }
     g.restore();
   }
+}
+
+/* ---- living scenery -------------------------------------------------------
+   The painted plates stay still; these layers are what the lamp and wind move.
+   Everything is drawn in plate space so the camera parallax carries it along. */
+const smoothstep=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
+
+/** Warp only the bamboo seen through the academy window. Columns of the plate
+ *  are redrawn a few pixels sideways; the carved frame outside the clip never
+ *  moves, so the window keeps its edge while the grove breathes. */
+function bambooWind(g,plate,t,dx){
+  const x=238,y=206,w=842,h=246;
+  g.save();
+  const clip=new Path2D(),r=36;
+  clip.moveTo(x+r,y);clip.lineTo(x+w-r,y);clip.quadraticCurveTo(x+w,y,x+w,y+r);
+  clip.lineTo(x+w,y+h);clip.lineTo(x,y+h);clip.lineTo(x,y+r);
+  clip.quadraticCurveTo(x,y,x+r,y);clip.closePath();
+  g.clip(clip);
+  const sx=plate.width/W,sy=plate.height/H,slice=12;
+  for(let col=0;col<w;col+=slice){
+    const edge=Math.min(1,smoothstep(0,62,col),smoothstep(0,62,w-col-slice));
+    const top=smoothstep(0,26,y+8),bottom=smoothstep(0,24,y+h);
+    const amp=6.4*edge*Math.min(top,bottom);
+    const phase=(x+col)*.0072;
+    const shift=amp*(Math.sin(t*1.02+phase)+.42*Math.sin(t*1.87+phase*2.3+1.1));
+    g.drawImage(plate,(x+col)*sx,y*sy,(slice+2)*sx,h*sy,x+col+shift,y,slice+2.6,h);
+  }
+  // Loose leaves crossing the light, darker than the painted grove.
+  for(let i=0;i<9;i++){
+    const k=hash(i+311),px=x+((k*w+t*(11+7*k))%(w+40))-20;
+    const py=y+30+hash(i+87)*(h-60)+Math.sin(t*.8+i)*9;
+    g.save();g.translate(px,py);g.rotate(t*(.5+k)+i);
+    g.fillStyle='rgba(42,63,38,'+(.16+.12*Math.sin(t*1.1+i))+')';
+    g.beginPath();g.ellipse(0,0,7+3*k,1.9,0,0,Math.PI*2);g.fill();g.restore();
+  }
+  g.restore();
+}
+
+function fireAir(g,t,travel){
+  // Heat above the lava plain: thin, slowly rising bands.
+  g.save();g.lineCap='round';
+  for(let i=0;i<15;i++){
+    const y=470+i*15+Math.sin(t*.7+i)*4,x=690+((i*71+travel*24)%430);
+    const w=110+hash(i+40)*120;
+    g.strokeStyle='rgba(255,196,120,'+(.022+.02*(1+Math.sin(t*1.4+i))/2)+')';
+    g.lineWidth=1.1;
+    g.beginPath();g.moveTo(x,y);
+    g.quadraticCurveTo(x+w*.35,y-5-Math.sin(t*1.6+i)*3,x+w*.7,y+2,x+w,y-2);
+    g.stroke();
+  }
+  // Flame tongues in the cracks along the near ledge: soft overlapping
+  // tongues rather than hard triangles, so they read as fire, not pennants.
+  g.globalCompositeOperation='lighter';
+  for(let c=0;c<5;c++){
+    const cx=[36,50,64,82,104][c];
+    for(let s=0;s<1;s++){
+      const bx=cx+(s-1)*11+(hash(c*7+s)-.5)*10;
+      const by=758+hash(c*3+s)*10;
+      const hgt=44+hash(c*5+s*2)*48;
+      const wide=5.2+hash(c*9+s)*2.4;
+      const sway=Math.sin(t*(2.1+s*.3)+c*1.7+s)*7;
+      const grad=g.createLinearGradient(bx,by,bx,by-hgt);
+      grad.addColorStop(0,'rgba(255,94,30,.55)');
+      grad.addColorStop(.45,'rgba(255,146,48,.34)');
+      grad.addColorStop(.78,'rgba(255,196,92,.18)');
+      grad.addColorStop(1,'rgba(255,230,160,0)');
+      g.fillStyle=grad;
+      g.beginPath();
+      g.moveTo(bx-wide,by);
+      let px=bx-wide,py=by;
+      for(let k=1;k<=9;k++){
+        const u=k/9,y=by-hgt*u;
+        const x=bx-wide*Math.pow(1-u,.55)+sway*u*u+Math.sin(t*2.8+c+s+k*.8)*u*3;
+        g.quadraticCurveTo(px+(x-px)*.35,py+(y-py)*.6,x,y);px=x;py=y;
+      }
+      for(let k=8;k>=0;k--){
+        const u=k/9,y=by-hgt*u;
+        const x=bx+wide*Math.pow(1-u,.55)+sway*u*u+Math.sin(t*2.5+c+s+k*.6)*u*2.6;
+        g.quadraticCurveTo(px+(x-px)*.4,py+(y-py)*.6,x,y);px=x;py=y;
+      }
+      g.closePath();g.fill();
+      // A hot core, thin and slightly off-centre.
+      g.fillStyle='rgba(255,236,178,'+(.20+.08*Math.sin(t*3.7+c+s))+')';
+      g.beginPath();
+      g.moveTo(bx-2.2,by);
+      g.quadraticCurveTo(bx-3+sway*.4,by-hgt*.32,bx+sway*.55,by-hgt*.62);
+      g.quadraticCurveTo(bx+3+sway*.4,by-hgt*.3,bx+2.2,by);
+      g.closePath();g.fill();
+    }
+  }
+  const glow=g.createRadialGradient(150,745,6,150,745,230);
+  glow.addColorStop(0,'rgba(255,150,58,'+(.10+.035*Math.sin(t*2.1))+')');glow.addColorStop(1,'rgba(255,120,30,0)');
+  g.fillStyle=glow;g.fillRect(0,600,420,220);
+  g.globalCompositeOperation='source-over';
+  g.restore();
+}
+
+function willowSway(g,t){
+  g.save();g.lineCap='round';
+  const roots=[[36,34],[118,66],[206,40],[286,104],[382,58],[452,100]];
+  for(let s=0;s<roots.length;s++){
+    const [rx,ry]=roots[s],len=170+hash(s+13)*130,sway=Math.sin(t*.72+s*1.4)*14;
+    const tipX=rx+18+sway,tipY=ry+len;
+    g.strokeStyle='rgba(124,112,58,.72)';g.lineWidth=1.7;
+    g.beginPath();g.moveTo(rx,ry);
+    g.bezierCurveTo(rx+10,ry+len*.32,rx-8+sway*.4,ry+len*.68,tipX,tipY);
+    g.stroke();
+    for(let j=0;j<9;j++){
+      const u=(j+1)/10,uu=1-u;
+      const px=uu*uu*uu*rx+3*uu*uu*u*(rx+10)+3*uu*u*u*(rx-8+sway*.4)+u*u*u*tipX;
+      const py=uu*uu*uu*ry+3*uu*uu*u*(ry+len*.32)+3*uu*u*u*(ry+len*.68)+u*u*u*tipY;
+      const ang=.9+Math.sin(t*.9+s+j)*.22;
+      g.save();g.translate(px,py);g.rotate(ang);
+      g.fillStyle='rgba(196,178,96,.55)';
+      g.beginPath();g.ellipse(9,0,10,1.9,0,0,Math.PI*2);g.fill();g.restore();
+    }
+  }
+  g.restore();
+}
+
+function leafFall(g,t,travel){
+  g.save();
+  for(let i=0;i<11;i++){
+    const k=hash(i+401);
+    const x=wrap(1680*k+t*(6+8*k)+Math.sin(t*.6+i)*22+travel*30,1700)-50;
+    const y=wrap(760*k+t*(7+9*k),720)-20;
+    g.save();g.translate(x,y);g.rotate(i+t*(.35+k));
+    g.fillStyle='rgba(84,70,96,'+(.20+.18*k)+')';
+    g.beginPath();g.ellipse(0,0,5+3*k,1.7,0,0,Math.PI*2);g.fill();g.restore();
+  }
+  g.restore();
 }
 
 /**
@@ -280,6 +414,7 @@ export function background(g, key, act = 0, camera = .5, time = 0) {
     const sy=y*plate.height/H, sh=height*plate.height/H;
     g.drawImage(plate,0,sy,plate.width,Math.min(plate.height-sy,sh+.8),-overscan+dx,y,wide,height+.65);
   }
+  if(key==='liangzhu'&&index===0)bambooWind(g,plate,time,distant);
   atmosphere(g,moods[key][index],time,travel);
   const closeOffset=travel*-42, closeOver=overscan;
   g.drawImage(near,-closeOver+closeOffset,top,W+closeOver*2,H-top);

@@ -140,6 +140,49 @@ function stageLamp(g,i,t){
   }
   g.restore();
 }
+const rnd=i=>{const v=Math.sin(i*12.9898)*43758.5453;return v-Math.floor(v);};
+/** Water light: slow shafts from the surface, rising bubbles, and weed that
+ *  bends with the same current the silk water already follows. */
+function seaAir(g,t,i){
+  g.save();g.globalCompositeOperation='lighter';
+  for(let n=0;n<5;n++){
+    const x=170+n*310+Math.sin(t*.18+n*1.7)*22;
+    const shafts=i===0?1:i===1?.62:.8;
+    const grad=g.createLinearGradient(x,0,x-130,760);
+    grad.addColorStop(0,'rgba(214,255,236,'+(.045*shafts)+')');
+    grad.addColorStop(.55,'rgba(190,244,222,'+(.022*shafts)+')');
+    grad.addColorStop(1,'rgba(190,244,222,0)');
+    g.fillStyle=grad;
+    g.beginPath();g.moveTo(x-34,0);g.lineTo(x+26,0);g.lineTo(x-176,820);g.lineTo(x-246,820);g.closePath();g.fill();
+  }
+  g.restore();
+  g.save();
+  for(let n=0;n<15;n++){
+    const k=rnd(n+3),cycle=((t*(8+11*k)+k*900)%980);
+    const x=(90+rnd(n+31)*1440)+Math.sin(t*.7+n)*12;
+    const y=860-cycle;
+    g.strokeStyle='rgba(213,247,232,'+(.10+.12*Math.sin(Math.PI*cycle/980))+')';
+    g.lineWidth=1;
+    g.beginPath();g.arc(x,y,1.6+2.6*k,0,Math.PI*2);g.stroke();
+    g.fillStyle='rgba(245,255,246,.28)';
+    g.beginPath();g.arc(x-.7,y-.8,.7,0,Math.PI*2);g.fill();
+  }
+  g.restore();
+}
+function seaweed(g,t,i){
+  const tone=['rgba(30,86,74,.55)','rgba(66,54,40,.45)','rgba(28,64,82,.5)'][i];
+  g.save();g.strokeStyle=tone;g.lineCap='round';
+  for(const [bx,scale] of [[54,1],[168,.72],[1428,.9],[1540,.66]]){
+    for(let s=0;s<4;s++){
+      const x=bx+s*11,base=878,h=(118+((s*37)%52))*scale;
+      g.lineWidth=3.2-s*.45;
+      g.beginPath();g.moveTo(x,base);
+      g.bezierCurveTo(x-16,base-h*.3,x+18+Math.sin(t*.9+s)*10,base-h*.68,x+Math.sin(t*.9+s*1.4)*14,base-h);
+      g.stroke();
+    }
+  }
+  g.restore();
+}
 export function mountEastSea(plate,near,cut,index){
   if(!sets.has(plate))sets.set(plate,makeScenery(plate,near,cut,index));
   return sets.get(plate);
@@ -160,7 +203,9 @@ export function eastSea(g,plate,near,cut,index,camera,time){
   g.drawImage(s.middle,-travel*[19,17,19][index],0);
   g.drawImage(s.wings,-travel*[28,25,29][index],0);
   stageLamp(g,index,time);
+  seaAir(g,time,index);
   g.drawImage(s.front,-travel*33,s.groundY);
+  seaweed(g,time,index);
   g.restore();
 }
 export function leaveEastSea(g){playSurface.delete(g);}

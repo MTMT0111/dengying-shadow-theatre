@@ -253,7 +253,7 @@ function chooseSide(faces,x,y,w,h){
 export function drawDialogue(c,id,card,config={}){
   const pal=palettes[id]||palettes.liangzhu;
   const phone=compact(),choice=card.options||[],isVertical=!!(card.vertical||card.quote);
-  const fontSize=phone?49:34,small=phone?35:24;
+  const fontSize=phone?49:30,small=phone?35:21;
   const top=phone?50:65,margin=phone?34:30;
   let verticalText=card.quote||(card.vertical?card.text:''),prose=card.quote?card.text:(!card.vertical?card.text:'');
   const letters=[...verticalText],words=[...prose],total=letters.length+words.length;
@@ -297,8 +297,8 @@ export function drawDialogue(c,id,card,config={}){
     const yy=inkY+rows.length*lead+(rows.length?6:-10);
     for(let i=0;i<effective.length;i++){
       const r=hit('option',x+margin-5,yy+i*itemH-9,proseWidth+2,itemH,effective[i],i);
-      const on=i===(config.selected||0);
-      c.fillStyle=on?pal[0]:'#7b6a500a';c.fillRect(r.x,r.y,r.w,r.h-2);
+      const on=i===(config.selected||0),hot=i===config.hover;
+      c.fillStyle=on?pal[0]:hot?'#7b6a5024':'#7b6a500a';c.fillRect(r.x,r.y,r.w,r.h-2);
       c.fillStyle=on?'#fff0d0':pal[2];font(c,phone?39:27);c.fillText(effective[i],r.x+18,r.y+r.h/2,r.w-27);
       if(!on)line(c,r.x+5,r.y+r.h-2,r.x+r.w-5,r.y+r.h-2,'#9d896650',.8);
       actions.push(r);
@@ -322,12 +322,212 @@ export function drawDialogue(c,id,card,config={}){
 }
 export function drawTask(c,id,goal){
   const pal=palettes[id]||palettes.liangzhu;
-  c.save();const size=compact()?43:27,fontY=compact()?58:48;
+  c.save();const size=compact()?43:22,fontY=compact()?58:44;
   font(c,size);const width=c.measureText(goal).width+54;
   const x=48,y=fontY;
   c.fillStyle='#f0dfbde8';c.beginPath();c.moveTo(x,y-23);c.lineTo(x+width,y-23);c.lineTo(x+width-11,y+22);c.lineTo(x,y+22);c.closePath();c.fill();
   c.fillStyle=pal[0];c.fillRect(x,y-23,3,45);c.textAlign='left';c.textBaseline='middle';c.fillText(goal,x+18,y);
   c.restore();
+}
+
+/* ---- poetry screen -------------------------------------------------------
+   The couplet is the page. One hanging sheet carries the given line, three
+   narrow slips carry the answers; source notes and instructions stay out of
+   the way until the line is paired. */
+function hangingScroll(c,x,y,w,h,pal){
+  c.save();
+  c.shadowColor='#1b140e66';c.shadowBlur=22;c.shadowOffsetY=10;
+  const paper=c.createLinearGradient(x,y,x+w,y+h);
+  paper.addColorStop(0,'#efe0bd');paper.addColorStop(.45,'#f6ead0');paper.addColorStop(1,'#dfc99f');
+  c.fillStyle=paper;
+  c.beginPath();
+  c.moveTo(x+7,y+3);c.lineTo(x+w-9,y+1);c.lineTo(x+w-2,y+16);
+  c.lineTo(x+w-4,y+h-13);c.lineTo(x+w-18,y+h-2);c.lineTo(x+10,y+h);
+  c.lineTo(x+2,y+h-18);c.lineTo(x+3,y+12);c.closePath();c.fill();
+  c.shadowColor='transparent';
+  c.strokeStyle='#8e744b55';c.lineWidth=1.2;c.stroke();
+  const rod=(yy)=>{
+    const g=c.createLinearGradient(x-14,yy-6,x-14,yy+8);
+    g.addColorStop(0,'#6d4a33');g.addColorStop(.45,'#a97c50');g.addColorStop(1,'#4d3325');
+    c.fillStyle=g;c.fillRect(x-16,yy-6,w+32,13);
+    c.fillStyle='#d8b174';c.fillRect(x-16,yy+5,w+32,1.6);
+    oval(c,x-16,yy,4,4,'#8b6139');oval(c,x+w+16,yy,4,4,'#8b6139');
+  };
+  rod(y-2);rod(y+h+1);
+  line(c,x+w-18,y+h+4,x+w-18,y+h+38,'#8f4a3f',1.6);
+  oval(c,x+w-18,y+h+42,3.6,5.6,'#a45545');
+  c.restore();
+}
+function answerSlip(c,x,y,w,h,pal,state){
+  const lift=state==='selected'?-13:state==='hover'?-6:0;
+  y+=lift;
+  c.save();
+  c.shadowColor='#17120b5c';c.shadowBlur=state==='selected'?18:10;c.shadowOffsetY=5;
+  const g=c.createLinearGradient(x,y,x+w,y+h);
+  g.addColorStop(0,state==='wrong'?'#cdbb95':'#f1e3c4');
+  g.addColorStop(.6,state==='wrong'?'#c3b18c':'#f8eed6');
+  g.addColorStop(1,state==='wrong'?'#ad9a74':'#e3cda1');
+  c.fillStyle=g;c.fillRect(x,y,w,h);
+  c.shadowColor='transparent';
+  c.strokeStyle=state==='selected'?'#b8863f':state==='hover'?'#9d824f':'#9b835844';
+  c.lineWidth=state==='selected'?2.4:1.3;c.strokeRect(x+1.5,y+1.5,w-3,h-3);
+  c.strokeStyle='#7c5b3b';c.lineWidth=1;
+  line(c,x+12,y-3,x+w-12,y-3,'#7c5b3b',2.4);
+  oval(c,x+w/2,y-3,3.2,3.2,'#b58a53');
+  // Hanging cord: two short threads and a loop above the rod.
+  line(c,x+w/2-7,y-4,x+w/2-5,y-20,'#7e5c3c',1.1);
+  line(c,x+w/2+7,y-4,x+w/2+5,y-20,'#7e5c3c',1.1);
+  c.beginPath();c.arc(x+w/2,y-24,5.4,0,Math.PI*2);c.strokeStyle='#7e5c3c';c.lineWidth=1.2;c.stroke();
+  if(state==='selected'){
+    c.save();c.shadowColor='#e7bb69aa';c.shadowBlur=18;
+    c.strokeStyle='#c79a4e';c.lineWidth=1.6;c.strokeRect(x+3,y+3,w-6,h-6);c.restore();
+    c.fillStyle='#8a3f32';c.fillRect(x+w-30,y+h-30,22,22);
+    c.fillStyle='#f5e6c8';c.font='13px '+kai;c.textAlign='center';c.textBaseline='middle';
+    c.fillText('取',x+w-19,y+h-18);
+  }
+  if(state==='wrong'){
+    c.globalAlpha=.55;c.fillStyle='#3c342b';
+    c.beginPath();c.ellipse(x+w/2,y+h*.52,w*.34,h*.22,.3,0,Math.PI*2);c.fill();
+    c.strokeStyle='#2e2820';c.lineWidth=3;
+    line(c,x+w*.28,y+h*.28,x+w*.72,y+h*.72,'#2e2820',3);
+    line(c,x+w*.72,y+h*.28,x+w*.28,y+h*.72,'#2e2820',3);
+  }
+  c.restore();
+  return {x,y:y+h,w,h};
+}
+export function drawVerse(c,id,card,config={}){
+  const pal=palettes[id]||palettes.liangzhu;
+  const options=(card.options||[]).slice(0,3);
+  const wrong=config.wrong||new Set();
+  const selected=config.selected??0,hover=config.hover??-1;
+  const raw=card.quote||'',clean=raw.replace(/[，。；、]$/,''),tail=raw.slice(clean.length);
+  const cols=verseColumns(clean,9);
+  c.save();
+  const veil=c.createRadialGradient(800,430,120,800,430,760);
+  veil.addColorStop(0,'rgba(18,24,19,.34)');veil.addColorStop(1,'rgba(13,17,13,.56)');
+  c.fillStyle=veil;c.fillRect(0,0,1600,900);
+
+  const sx=150,sy=110,sw=322,sh=420;
+  hangingScroll(c,sx,sy,sw,sh,pal);
+  // A faint ink bamboo at the foot of the sheet keeps the empty silk alive.
+  c.save();c.globalAlpha=.13;c.strokeStyle='#3f4a3a';c.lineWidth=2.4;
+  for(const [bx,bh] of [[sx+58,118],[sx+86,86]]){
+    c.beginPath();c.moveTo(bx,sy+sh-38);
+    c.bezierCurveTo(bx-9,sy+sh-70,bx+7,sy+sh-98,bx-3,sy+sh-38-bh);
+    c.stroke();
+    for(let k=0;k<4;k++){
+      const yy=sy+sh-58-k*22;
+      c.beginPath();c.moveTo(bx,yy);c.quadraticCurveTo(bx+(k%2?26:-26),yy-8,bx+(k%2?40:-40),yy-20);c.stroke();
+    }
+  }
+  c.restore();
+  c.fillStyle='#6f6249';c.font='17px '+kai;c.textAlign='left';c.textBaseline='middle';
+  c.fillText('祝英台',sx+28,sy+30);
+  const longest=Math.max(1,...cols.map(col=>col.length));
+  const unit=Math.min(47,(sh-154)/Math.max(1,longest-1)), qsize=Math.max(30,unit-3);
+  const topY=sy+88;
+  c.font=qsize+'px '+kai;c.textAlign='center';c.textBaseline='middle';
+  let drawn=0;
+  for(let j=0;j<cols.length;j++){
+    const col=cols[j],x=sx+sw-58-j*52;
+    for(let i=0;i<col.length;i++){
+      c.fillStyle='#332d25';c.fillText(col[i],x,topY+i*unit);
+      drawn++;
+    }
+  }
+  if(tail){
+    c.fillStyle='#6c5f49';c.font='25px '+kai;
+    c.fillText(tail,sx+sw-58-(cols.length-1)*52,topY+(cols[cols.length-1].length-1)*unit+34);
+  }
+  c.fillStyle='#8a3f32';c.fillRect(sx+sw-88,sy+sh-72,30,30);
+  c.fillStyle='#f3e2c2';c.font='15px '+kai;c.textAlign='center';
+  c.fillText('续',sx+sw-73,sy+sh-56);
+
+  const n=options.length,slipW=128,gap=26,total=n*slipW+(n-1)*gap;
+  const startX=812,slipY=172,slipH=340;
+  const boxes=[];
+  for(let i=0;i<n;i++){
+    const x=startX+i*(slipW+gap);
+    const state=wrong.has(i)?'wrong':i===selected?'selected':i===hover?'hover':'idle';
+    const box=answerSlip(c,x,slipY,slipW,slipH,pal,state);
+    const chars=[...options[i]],size=chars.length>6?27:chars.length>4?31:35;
+    c.font=size+'px '+kai;c.textAlign='center';c.textBaseline='middle';
+    const step=size+7,startY=slipY+44+((slipH-90)-(chars.length-1)*step)/2+(state==='selected'?-13:state==='hover'?-6:0);
+    for(let k=0;k<chars.length;k++){
+      c.fillStyle=state==='wrong'?'#6b5f4c':'#37312a';
+      c.fillText(chars[k],x+slipW/2,startY+k*step);
+    }
+    if(state!=='wrong')boxes.push({id:'option',x:box.x,y:box.y,w:box.w,h:box.h,label:options[i],index:i});
+  }
+  // A few petals drift across the page so the screen is never frozen.
+  const time=config.time||0;
+  for(let i=0;i<7;i++){
+    const k=(i*37%100)/100,px=200+((time*(9+7*k)+i*211)%1200);
+    const py=120+((i*97+time*(6+5*k))%430);
+    c.save();c.translate(px,py);c.rotate(time*.5+i);
+    c.fillStyle='rgba(214,158,151,.35)';
+    c.beginPath();c.ellipse(0,0,4.6,1.5,0,0,Math.PI*2);c.fill();c.restore();
+  }
+  c.restore();
+  return {bounds:{x:sx,y:sy,w:sw+total+120,h:sh},buttons:boxes};
+}
+/** The paired state: the finished couplet hangs as two columns, the reply is
+ *  one short breath beside it, and the only word left on screen is "继续". */
+export function drawPaired(c,id,card,config={}){
+  const pal=palettes[id]||palettes.liangzhu;
+  const lines=(card.quote||'').replace(/[。；]$/,'').split('，').filter(Boolean);
+  const reply=card.text||'';
+  c.save();
+  const veil=c.createRadialGradient(800,430,140,800,430,760);
+  veil.addColorStop(0,'rgba(18,24,19,.26)');veil.addColorStop(1,'rgba(13,17,13,.48)');
+  c.fillStyle=veil;c.fillRect(0,0,1600,900);
+  const sx=126,sy=104,sw=308,sh=470;
+  hangingScroll(c,sx,sy,sw,sh,pal);
+  c.fillStyle='#6f6249';c.font='17px '+kai;c.textAlign='left';c.textBaseline='middle';
+  c.fillText(card.who||'祝英台',sx+28,sy+30);
+  const unit=47,topY=sy+90;
+  c.font='44px '+kai;c.textAlign='center';c.textBaseline='middle';
+  // Right column is the answering line; left column the given one.
+  for(let j=0;j<lines.length;j++){
+    const col=[...lines[j]].filter(ch=>ch!=='，'),x=sx+sw-66-j*56;
+    for(let i=0;i<col.length;i++){
+      c.fillStyle=j===0?'#3a332a':'#322d26';
+      c.fillText(col[i],x,topY+i*unit);
+    }
+  }
+  c.fillStyle='#8a3f32';c.fillRect(sx+sw-92,sy+sh-76,32,32);
+  c.fillStyle='#f3e2c2';c.font='16px '+kai;c.textAlign='center';
+  c.fillText('合',sx+sw-76,sy+sh-59);
+
+  // A light paper card keeps the reply readable against the painted grove.
+  const cx=756,cy=206,cw=504,ch=292;
+  c.save();c.shadowColor='#17120b55';c.shadowBlur=18;c.shadowOffsetY=7;
+  const cardGrad=c.createLinearGradient(cx,cy,cx+cw,cy+ch);
+  cardGrad.addColorStop(0,'#f4e8caee');cardGrad.addColorStop(.6,'#efe0bde8');cardGrad.addColorStop(1,'#dcc69cea');
+  c.fillStyle=cardGrad;c.fillRect(cx,cy,cw,ch);c.shadowColor='transparent';
+  c.strokeStyle='#8e744b55';c.lineWidth=1.3;c.strokeRect(cx+5,cy+5,cw-10,ch-10);
+  c.restore();
+  c.textAlign='left';c.textBaseline='middle';
+  c.font='27px '+kai;c.fillStyle='#3d372d';
+  const max=430;let rows=[];let row='';
+  for(const ch of reply){
+    if(row&&c.measureText(row+ch).width>max&&!/[。，？！、；：]/.test(ch)){rows.push(row);row='';}
+    row+=ch;
+  }
+  if(row)rows.push(row);
+  const rx=cx+34,ry=cy+52;
+  for(let i=0;i<rows.length;i++)c.fillText(rows[i],rx,ry+i*42);
+  if(card.source){
+    c.font='15px '+kai;c.fillStyle='#7b6b52';
+    c.fillText(card.source,rx,cy+ch-34);
+  }
+  const bx=1090,by=560,bw=148,bh=46;
+  c.fillStyle=pal[0];c.fillRect(bx,by,bw,bh);
+  c.strokeStyle='#d9b066';c.lineWidth=1.4;c.strokeRect(bx+3,by+3,bw-6,bh-6);
+  c.fillStyle='#fff2cc';c.font='23px '+kai;c.textAlign='center';
+  c.fillText('继续',bx+bw/2,by+bh/2+1);
+  c.restore();
+  return {bounds:{x:sx,y:sy,w:sw,h:sh},buttons:[{id:'next',x:bx,y:by,w:bw,h:bh,label:'继续'}]};
 }
 export function cueAt(c,x,y,verb,near,time,input='keyboard'){
   c.save();const far=x<100||x>1500;x=clamp(x,105,1495);
