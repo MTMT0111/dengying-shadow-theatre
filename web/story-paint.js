@@ -442,6 +442,16 @@ export function drawVerse(c,id,card,config={}){
   c.fillStyle='#8a3f32';c.fillRect(sx+sw-88,sy+sh-72,30,30);
   c.fillStyle='#f3e2c2';c.font='15px '+kai;c.textAlign='center';
   c.fillText('续',sx+sw-73,sy+sh-56);
+  // Only after a wrong slip does the sheet offer a quiet clue.
+  if(wrong.size&&config.hint){
+    c.textAlign='left';c.fillStyle='#7b6a50';c.font='15px '+kai;
+    let hy=sy+sh-118,row='';
+    for(const ch of config.hint){
+      if(row&&c.measureText(row+ch).width>sw-132){c.fillText(row,sx+22,hy);hy+=20;row='';}
+      row+=ch;
+    }
+    if(row)c.fillText(row,sx+22,hy);
+  }
 
   const n=options.length,slipW=128,gap=26,total=n*slipW+(n-1)*gap;
   const startX=812,slipY=172,slipH=340;

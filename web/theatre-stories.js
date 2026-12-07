@@ -1083,7 +1083,8 @@ export class Story extends Stage {
             selected: this.choice,
             hover: this.hoverIndex,
             wrong: this.wrongChoices,
-            time: this.time
+            time: this.time,
+            hint: this.node?.kind === 'verse' ? poems[this.node.index].hint : ''
           })
         : drawDialogue(c, this.id, ca, {
             shown: this.logOffset ? textLength(ca) : this.ink,
