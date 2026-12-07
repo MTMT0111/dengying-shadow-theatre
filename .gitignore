@@ -21,3 +21,6 @@ Thumbs.db
 /UnityProject/Logs/
 /UnityProject/obj/
 /UnityProject/UserSettings/
+
+# Game Jam generated PDFs (regenerate with submission/build.py)
+/submission/out/

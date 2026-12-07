@@ -2,6 +2,10 @@
 
 [浏览器试玩（Vercel）](https://dengying-shadow-theatre.vercel.app/)　[GitHub Pages 试玩](https://mtmt0111.github.io/dengying-shadow-theatre/)　[早期 Windows 离线版 v0.2 与录像](https://github.com/MTMT0111/dengying-shadow-theatre/releases/tag/v0.2.0-playtest)
 
+## 2026 WKU Game Lab Game Jam
+
+本届主题为 **光 / Light**。山水戏图左上角加入「主题 · 光 LIGHT」戏牌与主题句「灯一亮，戏就开场。光在，影才有戏。」；英文提交材料在 `submission/`：3 页说明、1 页 AI 使用声明、合并版 PDF 与邮件草稿。
+
 打开山水戏图，可从《借火渡》开演，也可以点“选戏”、点戏台或按数字直接选择七折戏。第一下点击、触摸或按键点响戏乐。收场时可以进入下一折或回戏图。地图显示已点亮的戏印数量，已通关戏目可以重演。
 
 | 戏折 | 这一折怎么演 |

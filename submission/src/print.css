@@ -1,0 +1,118 @@
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; }
+body {
+  font-family: Georgia, "Times New Roman", "SimSun", serif;
+  color: #33251b;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.page {
+  position: relative;
+  width: 210mm;
+  height: 296.6mm;
+  overflow: hidden;
+  page-break-after: always;
+  background: #f7eed9;
+}
+.page:last-child { page-break-after: auto; }
+
+/* ---------- cover ---------- */
+.cover { background: #f7eed9; }
+.cover-art {
+  position: absolute; left: 0; right: 0; top: 0; height: 171mm; overflow: hidden;
+}
+.cover-art img {
+  width: 100%; height: 100%; object-fit: cover; object-position: center 43%; display: block;
+}
+.cover-art::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(to bottom, rgba(24,16,11,0) 58%, #f7eed9 100%);
+}
+.cover-seal {
+  position: absolute; top: 13mm; right: 13mm; width: 22mm; height: 22mm;
+  display: grid; place-items: center; transform: rotate(-3deg);
+  background: #a14130; color: #ffe7b2;
+  border: 1.1mm solid #a14130;
+  box-shadow: inset 0 0 0 .5mm #e2b283;
+  font: 23pt/1 "KaiTi", "STKaiti", serif;
+}
+.cover-body { position: absolute; left: 18mm; right: 18mm; bottom: 15mm; }
+.jam {
+  font: 7.8pt/1.2 Georgia, serif; letter-spacing: .22em; text-transform: uppercase;
+  color: #8a5a3a;
+}
+h1.title {
+  margin: 4mm 0 1.5mm; font-family: "KaiTi", "STKaiti", serif; font-weight: 400;
+  font-size: 34pt; line-height: 1.12; color: #2f2117; letter-spacing: .03em;
+}
+h1.title .sep { color: #a14130; margin: 0 2mm; }
+.subtitle {
+  font: italic 13pt/1.3 Georgia, serif; color: #5b4330; margin-bottom: 4.5mm;
+}
+.rule { width: 40mm; height: .5mm; background: #a14130; margin-bottom: 4.5mm; }
+.team { font: 15.5pt/1.3 "KaiTi", "STKaiti", serif; color: #2f2117; }
+.team span {
+  font: 9.6pt Georgia, serif; color: #6b4d34; letter-spacing: .06em;
+}
+.theme { margin-top: 2.5mm; font: 11.5pt/1.4 Georgia, serif; color: #a14130; }
+.theme b { letter-spacing: .09em; }
+.meta {
+  margin-top: 7mm; display: grid; grid-template-columns: 1fr 1fr; gap: 2.3mm 7mm;
+  font: 8.6pt/1.45 Georgia, serif; color: #4a3625;
+}
+.meta b {
+  display: block; font: 7.2pt Georgia, serif; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase; color: #8a5a3a; margin-bottom: .5mm;
+}
+.meta a { color: #4a3625; text-decoration: none; }
+
+/* ---------- inner pages ---------- */
+.sheet { padding: 15mm 18mm 13mm; }
+.sheet::before {
+  content: ""; position: absolute; inset: 7mm; border: .3mm solid #d9c49b; pointer-events: none;
+}
+.running {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font: 7.4pt Georgia, serif; letter-spacing: .16em; text-transform: uppercase;
+  color: #8a5a3a; border-bottom: .3mm solid #c9ad7d; padding-bottom: 2mm; margin-bottom: 5mm;
+}
+.running .cn { font-family: "KaiTi", "STKaiti", serif; letter-spacing: .12em; }
+h2 {
+  font: 12pt/1.2 Georgia, "KaiTi", "STKaiti", serif; color: #8a3f2c;
+  margin: 4.6mm 0 1.8mm; letter-spacing: .035em;
+}
+h2 .num {
+  font: 7.4pt Georgia, serif; color: #b08a5e; margin-right: 2mm; letter-spacing: .12em;
+}
+p {
+  margin: 0 0 2.4mm; font-size: 9.55pt; line-height: 1.56; text-align: left;
+}
+p.lead { font-size: 10.4pt; line-height: 1.55; color: #2b1d13; }
+.cn { font-family: "KaiTi", "STKaiti", serif; font-size: 1.04em; }
+.figure { margin: 2.5mm 0 3mm; }
+.figure img { width: 100%; display: block; border: .3mm solid #c9ad7d; }
+.figure figcaption { font: 7.6pt/1.35 Georgia, serif; color: #6b4d34; margin-top: 1.2mm; }
+.figure.right { float: right; width: 66mm; margin: 0 0 3mm 5mm; }
+.figure.half { width: 100%; margin: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin: 2mm 0 3mm; }
+.playlist { margin: 0 0 2.2mm; padding: 0; list-style: none; }
+.playlist li {
+  font-size: 9.15pt; line-height: 1.46; margin: 0 0 1.5mm; padding-left: 4mm; text-indent: -4mm;
+}
+.playlist li::before { content: "·"; color: #a14130; margin-right: 1.6mm; }
+.playlist b { font-family: "KaiTi", "STKaiti", serif; font-weight: 400; font-size: 9.8pt; }
+.quote {
+  margin: 3.5mm 0; padding: 2.5mm 0 2.5mm 5mm; border-left: .6mm solid #a14130;
+  font: 12.5pt/1.5 "KaiTi", "STKaiti", serif; color: #5b3a26;
+}
+.quote small {
+  display: block; font: 7.4pt Georgia, serif; color: #8a6a4d; margin-top: 1.4mm; letter-spacing: .08em;
+}
+.small { font-size: 8.4pt; line-height: 1.45; color: #5b4330; }
+.page-num { position: absolute; right: 18mm; bottom: 8.5mm; font: 7.8pt Georgia, serif; color: #8a5a3a; }
+.kicker {
+  font: 7.6pt Georgia, serif; letter-spacing: .2em; text-transform: uppercase; color: #a14130;
+  margin-bottom: 1mm;
+}
+.link { color: #7d3b28; text-decoration: none; border-bottom: .2mm solid #c9a27b; }

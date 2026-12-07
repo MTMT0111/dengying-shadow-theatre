@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI-Use Statement — 灯影录 · 万象戏匣</title>
+<link rel="stylesheet" href="print.css">
+<style>
+  .statement h1 {
+    font: 20pt/1.15 "KaiTi", "STKaiti", serif; color: #2f2117; margin: 0 0 1.5mm; font-weight: 400;
+  }
+  .statement .sub { font: italic 10.5pt Georgia, serif; color: #5b4330; margin-bottom: 3mm; }
+  .statement .meta-line {
+    font: 8.4pt/1.5 Georgia, serif; color: #4a3625; border-top: .3mm solid #c9ad7d;
+    border-bottom: .3mm solid #c9ad7d; padding: 2mm 0; margin-bottom: 4mm;
+  }
+  .statement h2 { margin-top: 3.4mm; }
+  .statement p { font-size: 9.1pt; line-height: 1.48; margin-bottom: 2mm; }
+  .statement ol { margin: 0 0 2mm 4.5mm; padding: 0; }
+  .statement ol li { font-size: 9.1pt; line-height: 1.46; margin-bottom: 1.8mm; padding-left: 1mm; }
+  .statement ul { margin: 0 0 2mm 4.5mm; padding: 0; }
+  .statement ul li { font-size: 9.1pt; line-height: 1.46; margin-bottom: 1.2mm; }
+  .statement .box {
+    margin: 2.5mm 0; padding: 2.5mm 3.5mm; border: .3mm solid #c9ad7d; background: #fbf4e2;
+    font: 9pt/1.5 Georgia, serif;
+  }
+  .statement .check { font-family: "Segoe UI Symbol", Georgia, serif; }
+  .sig { width: 100%; border-collapse: collapse; margin-top: 3mm; font: 8.8pt Georgia, serif; }
+  .sig th, .sig td { border-top: .25mm solid #c9ad7d; padding: 2.2mm 1mm; text-align: left; }
+  .sig th { font-size: 7.2pt; letter-spacing: .1em; text-transform: uppercase; color: #8a5a3a; }
+  .sig .line { border-bottom: .25mm solid #6b4d34; display: inline-block; width: 42mm; height: 3.5mm; }
+  .sig .date { border-bottom: .25mm solid #6b4d34; display: inline-block; width: 22mm; height: 3.5mm; }
+  .statement .foot { margin-top: 2.5mm; font: 8pt/1.4 Georgia, serif; color: #6b4d34; }
+  .statement .seal {
+    position: absolute; right: 18mm; top: 15mm; width: 16mm; height: 16mm; display: grid; place-items: center;
+    background: #a14130; color: #ffe7b2; font: 17pt/1 "KaiTi", serif; transform: rotate(-3deg);
+    box-shadow: inset 0 0 0 .4mm #e2b283;
+  }
+</style>
+</head>
+<body>
+<section class="page sheet statement">
+  <div class="running"><span>Additional document · AI-Use Statement</span><span class="cn">2026 Game Jam</span></div>
+
+  <h1>AI-Use Statement</h1>
+  <div class="sub"><span class="cn">灯影录 · 万象戏匣</span> — The Lantern Repertoire: A Myriad Theatre Box</div>
+  <div class="meta-line">
+    <b>Team:</b> <span class="cn">灯影录制作组</span> (Lantern Repertoire Studio) &nbsp;·&nbsp;
+    <b>Theme:</b> Light (<span class="cn">光</span>) &nbsp;·&nbsp;
+    <b>Submission:</b> 10 December 2026
+  </div>
+
+  <p>This statement lists all generative-AI use in the submitted game and submission materials. We submit in the main competition. Generative AI was used as an assistive tool under human direction. The concept, story world, play structure, cultural research, dialogue adaptation, art direction, integration, and final design decisions were authored and approved by the team. The demo contains no AI-generated voice and no AI-synthesized music.</p>
+
+  <h2><span class="num">A</span>Generative AI used</h2>
+  <ol>
+    <li><b>OpenAI Codex</b> — programming assistance: implementing and refactoring browser game systems, prototyping play mechanics, iterating dialogue and UI text, and debugging. The team specified the behavior, reviewed the output, tested it in the browser, and rewrote or rejected code where needed.</li>
+    <li><b>ImageGen</b> — visual asset generation: some scene backgrounds, puppet parts, and visual elements, including assets for <span class="cn">《借火渡》</span>. The team wrote and selected prompts, rejected unsuitable outputs, cut and jointed puppet parts, composed scenes, adjusted color and lighting, and integrated the assets into the layered stage. Not all art is AI-generated: the project also uses hand-built vector and canvas drawing, paper-cut and woodblock treatments, and the team's own composition.</li>
+    <li><b>Claude (Anthropic)</b> — assistance with this submission document and with the small Game Jam theme plaque added to the map screen (HTML/CSS). The team reviewed and approved the text and the change. Claude did not generate game art, music, or the core game code.</li>
+    <li><b>AI-assisted video editing</b> — the promotional video was captured from the running game with scripted input and assembled with AI-assisted editing tools. The video is supplementary and is not part of the required submission.</li>
+  </ol>
+
+  <h2><span class="num">B</span>Human authorship and asset notes</h2>
+  <ul>
+    <li>The world, characters, five-domain outline, play selection, cultural references (<span class="cn">《西游记》</span>, <span class="cn">哪吒</span>, <span class="cn">《白蛇传》</span>, <span class="cn">梁祝</span>, <span class="cn">《西厢记》</span>, <span class="cn">《武家坡》</span>; <span class="cn">《诗经》</span>, <span class="cn">楚辞</span>, <span class="cn">汉乐府</span>), level flow, and interaction design are the team's work.</li>
+    <li>Music is performed or recorded by real musicians, or built from licensed real samples; credits and licenses are documented in the repository (<span class="cn">web/assets/audio/录音与授权.md</span>). No AI voice is used in the game.</li>
+    <li>Visual references include traditional shadow-puppet photographs provided by the team and public images studied for color and composition; no third-party game assets are included. Font and audio licenses are documented in the repository.</li>
+  </ul>
+
+  <h2><span class="num">C</span>Category declaration</h2>
+  <div class="box">
+    <div><span class="check">☒</span> <b>Main competition</b> — generative AI used as an assistive tool; the human team directed and integrated all output.</div>
+    <div style="margin-top:1.4mm"><span class="check">☐</span> AI-Assisted Game category — most or all of the game was created with generative AI.</div>
+  </div>
+
+  <h2><span class="num">D</span>E-signatures</h2>
+  <p>We confirm that this statement is accurate and complete to the best of our knowledge. Signatures may be typed or drawn.</p>
+  <table class="sig">
+    <tr><th>Name</th><th>Signature</th><th>Date</th></tr>
+    <tr><td><span class="cn">李永志</span></td><td><span class="line"></span></td><td><span class="date"></span></td></tr>
+    <tr><td><span class="cn">李沐彤</span></td><td><span class="line"></span></td><td><span class="date"></span></td></tr>
+    <tr><td><span class="cn">孙萌潞</span></td><td><span class="line"></span></td><td><span class="date"></span></td></tr>
+    <tr><td><span class="cn">朱奕晨</span></td><td><span class="line"></span></td><td><span class="date"></span></td></tr>
+  </table>
+  <div class="page-num">AI-Use Statement · 1/1</div>
+</section>
+</body>
+</html>
