@@ -24,11 +24,14 @@
     font: 9pt/1.5 Georgia, serif;
   }
   .statement .check { font-family: "Segoe UI Symbol", Georgia, serif; }
-  .sig { width: 100%; border-collapse: collapse; margin-top: 3mm; font: 8.8pt Georgia, serif; }
-  .sig th, .sig td { border-top: .25mm solid #c9ad7d; padding: 2.2mm 1mm; text-align: left; }
-  .sig th { font-size: 7.2pt; letter-spacing: .1em; text-transform: uppercase; color: #8a5a3a; }
-  .sig .line { border-bottom: .25mm solid #6b4d34; display: inline-block; width: 42mm; height: 3.5mm; }
-  .sig .date { border-bottom: .25mm solid #6b4d34; display: inline-block; width: 22mm; height: 3.5mm; }
+  .sig-grid { width: 100%; border-collapse: collapse; margin-top: 2mm; table-layout: fixed; }
+  .sig-grid td {
+    width: 25%; padding: 2mm 2.5mm 2mm 0; vertical-align: top;
+    border-top: .25mm solid #c9ad7d; border-bottom: .25mm solid #c9ad7d;
+  }
+  .sig-grid .sig-name { display: block; font: 9pt Georgia, "KaiTi", serif; color: #4a3625; }
+  .sig-grid img { display: block; height: 12mm; width: auto; max-width: 100%; margin: 1.2mm 0 1mm; }
+  .sig-grid .sig-date { display: block; font: 8pt Georgia, serif; color: #6b4d34; }
   .statement .foot { margin-top: 2.5mm; font: 8pt/1.4 Georgia, serif; color: #6b4d34; }
   .statement .seal {
     position: absolute; right: 18mm; top: 15mm; width: 16mm; height: 16mm; display: grid; place-items: center;
@@ -74,12 +77,29 @@
 
   <h2><span class="num">D</span>E-signatures</h2>
   <p>We confirm that this statement is accurate and complete to the best of our knowledge. Signatures may be typed or drawn.</p>
-  <table class="sig">
-    <tr><th>Name</th><th>Signature</th><th>Date</th></tr>
-    <tr><td><span class="cn">李永志</span></td><td><span class="line"></span></td><td><span class="date"></span></td></tr>
-    <tr><td><span class="cn">李沐彤</span></td><td><span class="line"></span></td><td><span class="date"></span></td></tr>
-    <tr><td><span class="cn">孙萌潞</span></td><td><span class="line"></span></td><td><span class="date"></span></td></tr>
-    <tr><td><span class="cn">朱奕晨</span></td><td><span class="line"></span></td><td><span class="date"></span></td></tr>
+  <table class="sig-grid">
+    <tr>
+      <td>
+        <span class="sig-name">李永志</span>
+        <img src="../assets/signatures/li-yongzhi.png" alt="李永志 signature">
+        <span class="sig-date">2026.12.8</span>
+      </td>
+      <td>
+        <span class="sig-name">李笑涵</span>
+        <img src="../assets/signatures/li-xiaohan.png" alt="李笑涵 signature">
+        <span class="sig-date">2026.12.8</span>
+      </td>
+      <td>
+        <span class="sig-name">黄子婧</span>
+        <img src="../assets/signatures/huang-zijing.png" alt="黄子婧 signature">
+        <span class="sig-date">2026.12.8</span>
+      </td>
+      <td>
+        <span class="sig-name">李沐彤</span>
+        <img src="../assets/signatures/li-mutong.png" alt="李沐彤 signature">
+        <span class="sig-date">2026.12.8</span>
+      </td>
+    </tr>
   </table>
   <div class="page-num">AI-Use Statement · 1/1</div>
 </section>

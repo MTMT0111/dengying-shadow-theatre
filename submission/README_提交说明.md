@@ -16,7 +16,7 @@
 
 ## 发送前必须确认
 
-1. **签名**：AI 声明最后一页有 4 位成员的签名线，当前为空白。请 4 位成员签名或打上姓名与日期后再发送。Game Jam 明确要求 “have team member e-sign the document”。
+1. **签名**：AI 声明最后一页已按你提供的四张签名图填入：李永志、李笑涵、黄子婧、李沐彤，日期统一为 2026.12.8。发送前请核对签名与本人一致；如需重签，替换 `assets/signatures/` 下对应 PNG 后运行 `python build.py`。
 2. **AI 类别勾选**：声明第 4 页目前勾选的是 **Main competition**（生成式 AI 作为辅助工具，团队主导）。如果团队认为“大部分或全部游戏由生成式 AI 完成”，请改勾 **AI-Assisted Game category**；按规则该类别不能参加主竞赛评审，但会进入单独的 AI 类别。请团队务必确认后再发。
 3. **团队名与联系人**：封面为 `灯影录制作组 (Lantern Repertoire Studio)`，联系人 `李永志 1337958@wku.edu.cn`。如需改动，编辑 `src/submission.html`，再运行 `python build.py`。
 4. **Demo 链接**：提交材料使用已更新的 GitHub Pages 链接（`https://mtmt0111.github.io/dengying-shadow-theatre/`）。Vercel 镜像这次没有自动更新，可能仍停在旧构建，以 GitHub Pages 为准。发送前打开链接，确认山水戏图左上角出现「主题 · 光 LIGHT」牌，并且能进入七折戏。
