@@ -14,11 +14,10 @@ import fitz
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
-OUT = ROOT / "out"
 CHROME = Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
 
-MAIN_PDF = OUT / "Dengying_GameJam_Submission.pdf"
-AI_PDF = OUT / "Dengying_AI_Use_Statement.pdf"
+MAIN_PDF = ROOT / "Dengying_GameJam_Submission.pdf"
+AI_PDF = ROOT / "Dengying_AI_Use_Statement.pdf"
 PACKET_PDF = ROOT / "Dengying_GameJam_Submission_Packet.pdf"
 
 
@@ -26,6 +25,7 @@ def render(html: Path, pdf: Path) -> None:
     """Render one local HTML file to PDF using headless Chrome."""
     if not CHROME.exists():
         raise SystemExit(f"Chrome not found: {CHROME}")
+    pdf.unlink(missing_ok=True)
     cmd = [
         str(CHROME),
         "--headless=new",
@@ -50,7 +50,6 @@ def page_count(pdf: Path) -> int:
 
 
 def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
     render(SRC / "submission.html", MAIN_PDF)
     render(SRC / "ai_statement.html", AI_PDF)
     if page_count(MAIN_PDF) != 3:
