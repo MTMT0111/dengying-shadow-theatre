@@ -1,6 +1,6 @@
 # 灯影录 · 万象戏匣
 
-[浏览器试玩（Vercel）](https://dengying-shadow-theatre.vercel.app/)　[GitHub Pages 试玩](https://mtmt0111.github.io/dengying-shadow-theatre/)　[早期 Windows 离线版 v0.2 与录像](https://github.com/MTMT0111/dengying-shadow-theatre/releases/tag/v0.2.0-playtest)
+[浏览器试玩（GitHub Pages）](https://mtmt0111.github.io/dengying-shadow-theatre/)　[Vercel 镜像](https://dengying-shadow-theatre.vercel.app/)　[早期 Windows 离线版 v0.2 与录像](https://github.com/MTMT0111/dengying-shadow-theatre/releases/tag/v0.2.0-playtest)
 
 ## 2026 WKU Game Lab Game Jam
 
