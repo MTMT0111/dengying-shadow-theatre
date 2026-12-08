@@ -1,6 +1,9 @@
 import {pt,oval,line,curve,path,glint,butterfly,willow,leaf,book,ink,gold,cream,jade,red,clamp} from './theatre-ink.js';
+import {L,isEn} from './lang.js';
+import {translate,dialogueTranslation,wrapEnglish} from './english.js';
 
 const kai='"Theatre Kai","KaiTi","STKaiti","Kaiti SC",serif';
+const englishKai='"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif';
 const palettes={
   liangzhu:['#416a61','#d6c69b','#37483c'],
   wjiapo:['#874d3c','#d9ba85','#573b2d'],
@@ -8,6 +11,7 @@ const palettes={
 };
 const compact=()=>typeof matchMedia==='function'&&matchMedia('(max-width: 700px)').matches;
 function font(c,n){c.font=n+'px '+kai;}
+function efont(c,n){c.font=n+'px '+englishKai;}
 function lines(c,text,max){
   const output=[];let row='';
   for(const ch of text){
@@ -251,6 +255,7 @@ function chooseSide(faces,x,y,w,h){
   return cost(places[0])<=cost(places[1])?places[0]:places[1];
 }
 export function drawDialogue(c,id,card,config={}){
+  if(isEn()) return drawDialogueEn(c,id,card,config);
   const pal=palettes[id]||palettes.liangzhu;
   const phone=compact(),choice=card.options||[],isVertical=!!(card.vertical||card.quote);
   const fontSize=phone?49:30,small=phone?35:21;
@@ -320,13 +325,72 @@ export function drawDialogue(c,id,card,config={}){
   c.restore();
   return {bounds:{x,y:top,w:width,h:height},buttons:actions};
 }
+function drawDialogueEn(c,id,card,config={}){
+  const pal=palettes[id]||palettes.liangzhu;
+  const phone=compact(),choice=(card.options||[]).map(L);
+  const width=phone?890:760,margin=phone?34:34,top=phone?50:65;
+  const who=L(card.who||''),source=L(card.source||'');
+  const englishSpeech=dialogueTranslation(card.text)||translate(card.text);
+  const speech=englishSpeech||card.text;
+  const bodyFont=phone?35:22,lead=bodyFont*1.35,small=phone?28:18;
+  efont(c,bodyFont);
+  const rows=englishSpeech?wrapEnglish(c,speech,width-2*margin):lines(c,speech,width-2*margin);
+  const optionH=phone?52:42,optionFont=phone?29:20;
+  let height=margin+small+18+rows.length*lead;
+  if(choice.length)height+=14+choice.length*optionH;
+  height+=phone?58:46;
+  height=Math.max(phone?170:150,height);
+  const x=chooseSide(config.faces||[],config.speakerX??800,top,width,height);
+  stageCard(c,pal,x,top,width,height);
+  c.textAlign='left';c.textBaseline='middle';
+  efont(c,small);c.fillStyle=pal[0];
+  c.fillText(who,x+margin,top+(phone?33:25));
+  const whoW=c.measureText(who).width;
+  if(source){efont(c,phone?22:14);c.fillStyle='#75654e';
+    c.fillText(source,x+margin+whoW+13,top+(phone?34:25),width-margin*2-whoW-24);}
+  const inkY=top+(phone?76:54);
+  efont(c,bodyFont);c.fillStyle='#39342c';
+  rows.forEach((row,i)=>c.fillText(row,x+margin,inkY+i*lead,width-2*margin));
+  const actions=[];
+  if(choice.length){
+    const yy=inkY+rows.length*lead+10;
+    for(let i=0;i<choice.length;i++){
+      const r=hit('option',x+margin-5,yy+i*optionH-9,width-2*margin+10,optionH,choice[i],i);
+      const on=i===(config.selected||0),hot=i===config.hover;
+      c.fillStyle=on?pal[0]:hot?'#7b6a5024':'#7b6a500a';c.fillRect(r.x,r.y,r.w,r.h-2);
+      c.fillStyle=on?'#fff0d0':pal[2];efont(c,optionFont);
+      c.fillText(choice[i],r.x+16,r.y+r.h/2,r.w-24);
+      if(!on)line(c,r.x+5,r.y+r.h-2,r.x+r.w-5,r.y+r.h-2,'#9d896650',.8);
+      actions.push(r);
+    }
+  }
+  const footY=top+height-(phone?34:24),footH=phone?48:34;
+  let fx=x+margin-5;
+  function control(id,label,atRight=false){
+    efont(c,small);const w=c.measureText(label).width+22;
+    const bx=atRight?x+width-margin-w+6:fx;
+    c.fillStyle=id==='next'||id==='resume'?pal[0]:'#736957';c.fillText(label,bx+10,footY);
+    actions.push(hit(id,bx,footY-footH/2,w,footH,label));
+    if(!atRight)fx+=w+(phone?14:7);
+  }
+  if(config.previous)control('previous','Previous');
+  if(config.detachable!==false&&!config.history)control('leave','Step Away');
+  if(config.history)control('resume','Return',true);
+  else control('next','Continue',true);
+  c.restore();
+  return {bounds:{x,y:top,w:width,h:height},buttons:actions};
+}
 export function drawTask(c,id,goal){
   const pal=palettes[id]||palettes.liangzhu;
-  c.save();const size=compact()?43:22,fontY=compact()?58:44;
-  font(c,size);const width=c.measureText(goal).width+54;
+  const en=isEn(),text=L(goal),size0=compact()?43:en?20:22;
+  c.save();let size=size0;
+  if(en)efont(c,size);else font(c,size);
+  let width=c.measureText(text).width+54;
+  if(width>1390){size*=1390/width;if(en)efont(c,size);else font(c,size);width=c.measureText(text).width+54;}
+  const fontY=compact()?58:44;
   const x=48,y=fontY;
   c.fillStyle='#f0dfbde8';c.beginPath();c.moveTo(x,y-23);c.lineTo(x+width,y-23);c.lineTo(x+width-11,y+22);c.lineTo(x,y+22);c.closePath();c.fill();
-  c.fillStyle=pal[0];c.fillRect(x,y-23,3,45);c.textAlign='left';c.textBaseline='middle';c.fillText(goal,x+18,y);
+  c.fillStyle=pal[0];c.fillRect(x,y-23,3,45);c.textAlign='left';c.textBaseline='middle';c.fillText(text,x+18,y,width-30);
   c.restore();
 }
 
@@ -397,6 +461,7 @@ function answerSlip(c,x,y,w,h,pal,state){
 }
 export function drawVerse(c,id,card,config={}){
   const pal=palettes[id]||palettes.liangzhu;
+  const en=isEn();
   const options=(card.options||[]).slice(0,3);
   const wrong=config.wrong||new Set();
   const selected=config.selected??0,hover=config.hover??-1;
@@ -421,8 +486,8 @@ export function drawVerse(c,id,card,config={}){
     }
   }
   c.restore();
-  c.fillStyle='#6f6249';c.font='17px '+kai;c.textAlign='left';c.textBaseline='middle';
-  c.fillText('祝英台',sx+28,sy+30);
+  c.fillStyle='#6f6249';c.font=(en?'15px '+englishKai:'17px '+kai);c.textAlign='left';c.textBaseline='middle';
+  c.fillText(L('祝英台'),sx+28,sy+30);
   const longest=Math.max(1,...cols.map(col=>col.length));
   const unit=Math.min(47,(sh-154)/Math.max(1,longest-1)), qsize=Math.max(30,unit-3);
   const topY=sy+88;
@@ -444,17 +509,28 @@ export function drawVerse(c,id,card,config={}){
   c.fillText('续',sx+sw-73,sy+sh-56);
   // Only after a wrong slip does the sheet offer a quiet clue.
   if(wrong.size&&config.hint){
-    c.textAlign='left';c.fillStyle='#7b6a50';c.font='15px '+kai;
-    let hy=sy+sh-118,row='';
-    for(const ch of config.hint){
-      if(row&&c.measureText(row+ch).width>sw-132){c.fillText(row,sx+22,hy);hy+=20;row='';}
-      row+=ch;
+    if(en){
+      efont(c,14);c.textAlign='left';c.fillStyle='#f4e4c0';
+      const hint=translate(config.hint)||config.hint;
+      const hr=wrapEnglish(c,hint,sw-54);
+      hr.slice(0,3).forEach((line,i)=>c.fillText(line,sx+22,sy+sh-118+i*18));
+    }else{
+      c.textAlign='left';c.fillStyle='#7b6a50';c.font='15px '+kai;
+      let hy=sy+sh-118,row='';
+      for(const ch of config.hint){
+        if(row&&c.measureText(row+ch).width>sw-132){c.fillText(row,sx+22,hy);hy+=20;row='';}
+        row+=ch;
+      }
+      if(row)c.fillText(row,sx+22,hy);
     }
-    if(row)c.fillText(row,sx+22,hy);
   }
 
   const n=options.length,slipW=128,gap=26,total=n*slipW+(n-1)*gap;
   const startX=812,slipY=172,slipH=340;
+  if(en){
+    efont(c,13);c.fillStyle='#f4e4c0';c.textAlign='left';c.textBaseline='middle';
+    c.fillText('Choose the matching line.',startX,88);
+  }
   const boxes=[];
   for(let i=0;i<n;i++){
     const x=startX+i*(slipW+gap);
@@ -467,7 +543,24 @@ export function drawVerse(c,id,card,config={}){
       c.fillStyle=state==='wrong'?'#6b5f4c':'#37312a';
       c.fillText(chars[k],x+slipW/2,startY+k*step);
     }
+    if(en){
+      efont(c,11);c.fillStyle='#f4e4c0';c.textAlign='center';c.textBaseline='top';
+      const cap=translate(options[i])||options[i];
+      const cr=wrapEnglish(c,cap,slipW-10);
+      cr.slice(0,3).forEach((line,k)=>c.fillText(line,x+slipW/2,118+k*13));
+    }
     if(state!=='wrong')boxes.push({id:'option',x:box.x,y:box.y,w:box.w,h:box.h,label:options[i],index:i});
+  }
+  if(en){
+    const poem=translate(raw);
+    if(poem){
+      efont(c,15);
+      const pr=wrapEnglish(c,poem,560),ph=pr.length*20+18;
+      c.fillStyle='#30241de8';c.fillRect(150,552,600,ph);
+      c.strokeStyle='#bfa471';c.lineWidth=1;c.strokeRect(152,554,596,ph-4);
+      c.fillStyle='#fff0cb';c.textAlign='left';c.textBaseline='top';
+      pr.forEach((line,i)=>c.fillText(line,170,564+i*20));
+    }
   }
   // A few petals drift across the page so the screen is never frozen.
   const time=config.time||0;
@@ -485,6 +578,7 @@ export function drawVerse(c,id,card,config={}){
  *  one short breath beside it, and the only word left on screen is "继续". */
 export function drawPaired(c,id,card,config={}){
   const pal=palettes[id]||palettes.liangzhu;
+  const en=isEn();
   const lines=(card.quote||'').replace(/[。；]$/,'').split('，').filter(Boolean);
   const reply=card.text||'';
   c.save();
@@ -493,8 +587,8 @@ export function drawPaired(c,id,card,config={}){
   c.fillStyle=veil;c.fillRect(0,0,1600,900);
   const sx=126,sy=104,sw=308,sh=470;
   hangingScroll(c,sx,sy,sw,sh,pal);
-  c.fillStyle='#6f6249';c.font='17px '+kai;c.textAlign='left';c.textBaseline='middle';
-  c.fillText(card.who||'祝英台',sx+28,sy+30);
+  c.fillStyle='#6f6249';c.font=(en?'15px '+englishKai:'17px '+kai);c.textAlign='left';c.textBaseline='middle';
+  c.fillText(L(card.who||'祝英台'),sx+28,sy+30);
   const unit=47,topY=sy+90;
   c.font='44px '+kai;c.textAlign='center';c.textBaseline='middle';
   // Right column is the answering line; left column the given one.
@@ -508,6 +602,17 @@ export function drawPaired(c,id,card,config={}){
   c.fillStyle='#8a3f32';c.fillRect(sx+sw-92,sy+sh-76,32,32);
   c.fillStyle='#f3e2c2';c.font='16px '+kai;c.textAlign='center';
   c.fillText('合',sx+sw-76,sy+sh-59);
+  if(en){
+    const poem=translate(card.quote||'');
+    if(poem){
+      efont(c,13);
+      const pr=wrapEnglish(c,poem,306),capY=sy+sh+28,capH=pr.length*17+12;
+      c.fillStyle='#f4e4c0ee';c.fillRect(sx,capY,330,capH);
+      c.strokeStyle='#9d7d4e';c.lineWidth=1;c.strokeRect(sx+3,capY+3,324,capH-6);
+      c.fillStyle='#4a3a2a';c.textAlign='left';c.textBaseline='top';
+      pr.forEach((line,i)=>c.fillText(line,sx+12,capY+6+i*17));
+    }
+  }
 
   // A light paper card keeps the reply readable against the painted grove.
   const cx=756,cy=206,cw=504,ch=292;
@@ -518,32 +623,42 @@ export function drawPaired(c,id,card,config={}){
   c.strokeStyle='#8e744b55';c.lineWidth=1.3;c.strokeRect(cx+5,cy+5,cw-10,ch-10);
   c.restore();
   c.textAlign='left';c.textBaseline='middle';
-  c.font='27px '+kai;c.fillStyle='#3d372d';
-  const max=430;let rows=[];let row='';
-  for(const ch of reply){
-    if(row&&c.measureText(row+ch).width>max&&!/[。，？！、；：]/.test(ch)){rows.push(row);row='';}
-    row+=ch;
+  const max=430;let rows=[];
+  const enReply=dialogueTranslation(reply)||translate(reply);
+  if(en&&enReply){
+    efont(c,20);rows=wrapEnglish(c,enReply,max);
+  }else{
+    c.font='27px '+kai;
+    let row='';
+    for(const ch of reply){
+      if(row&&c.measureText(row+ch).width>max&&!/[。，？！、；：]/.test(ch)){rows.push(row);row='';}
+      row+=ch;
+    }
+    if(row)rows.push(row);
   }
-  if(row)rows.push(row);
+  c.fillStyle='#3d372d';
   const rx=cx+34,ry=cy+52;
-  for(let i=0;i<rows.length;i++)c.fillText(rows[i],rx,ry+i*42);
+  const lineH=en&&enReply?26:42;
+  for(let i=0;i<rows.length;i++)c.fillText(rows[i],rx,ry+i*lineH);
   if(card.source){
-    c.font='15px '+kai;c.fillStyle='#7b6b52';
-    c.fillText(card.source,rx,cy+ch-34);
+    c.font=(en?'12px '+englishKai:'15px '+kai);c.fillStyle='#7b6b52';
+    c.fillText(L(card.source),rx,cy+ch-34,en?430:undefined);
   }
-  const bx=1090,by=560,bw=148,bh=46;
+  const bx=1090,by=560,bw=en?160:148,bh=46,nextLabel=L('继续');
   c.fillStyle=pal[0];c.fillRect(bx,by,bw,bh);
   c.strokeStyle='#d9b066';c.lineWidth=1.4;c.strokeRect(bx+3,by+3,bw-6,bh-6);
-  c.fillStyle='#fff2cc';c.font='23px '+kai;c.textAlign='center';
-  c.fillText('继续',bx+bw/2,by+bh/2+1);
+  c.fillStyle='#fff2cc';c.font=(en?'18px '+englishKai:'23px '+kai);c.textAlign='center';
+  c.fillText(nextLabel,bx+bw/2,by+bh/2+1);
   c.restore();
-  return {bounds:{x:sx,y:sy,w:sw,h:sh},buttons:[{id:'next',x:bx,y:by,w:bw,h:bh,label:'继续'}]};
+  return {bounds:{x:sx,y:sy,w:sw,h:sh},buttons:[{id:'next',x:bx,y:by,w:bw,h:bh,label:nextLabel}]};
 }
 export function cueAt(c,x,y,verb,near,time,input='keyboard'){
   c.save();const far=x<100||x>1500;x=clamp(x,105,1495);
-  const label=far?(x===105?'‹  '+verb:verb+'  ›'):near?(input==='keyboard'?'J · ':'点按 · ')+verb:verb;
-  const size=compact()?40:near?28:23;
-  font(c,size);const w=c.measureText(label).width+26;
+  const en=isEn(),v=L(verb);
+  const label=far?(x===105?'‹  '+v:v+'  ›'):near?(input==='keyboard'?'J · ':(en?'Tap · ':'点按 · '))+v:v;
+  const size=compact()?40:en?(near?24:20):(near?28:23);
+  if(en)efont(c,size);else font(c,size);
+  const w=c.measureText(label).width+26;
   c.textAlign='center';c.textBaseline='middle';
   if(near||far){c.fillStyle='#314741e8';c.fillRect(x-w/2,y-20,w,40);c.fillStyle='#f8e8c1';c.fillText(label,x,y);}
   else{c.lineWidth=3;c.strokeStyle='#ece2c3';c.strokeText(label,x,y);c.fillStyle='#3b5148';c.fillText(label,x,y);}

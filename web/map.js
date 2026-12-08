@@ -1,5 +1,12 @@
 // The scene doors, paths and feet share the original 1600 × 900 scroll coordinates.
+import {L,isEn} from './lang.js';
 const point = (x, y) => ({ x, y });
+const shortNames = {
+  '借火渡':'Borrowing a Flame', '哪吒闹海':'Nezha', '三借芭蕉扇':'Borrowing the Fan',
+  '梁祝':'Butterfly Lovers', '梁山伯与祝英台':'Butterfly Lovers', '西厢记':'Western Chamber',
+  '武家坡':'Wujiapo', '白蛇传':'The White Snake', '白蛇传·断桥':'The White Snake'
+};
+const signName = zh => isEn() ? (shortNames[zh] || L(zh)) : zh;
 const length = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const blend = (a, b, t) => point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
@@ -169,6 +176,7 @@ function chop(ctx,x,y,char,stamped) {
 }
 function sign(ctx, i, time, active, stamped) {
   const d=doors[i], w=d.width, h=31, left=-w/2;
+  const name=signName(d.name), en=isEn();
   ctx.save();ctx.translate(d.x,d.y);
   // Ends of the lacquered wooden sign are cut inwards like a tiny opera placard.
   ctx.beginPath();ctx.moveTo(left+4,-h/2);ctx.lineTo(-left-4,-h/2);ctx.lineTo(-left,-11);
@@ -177,32 +185,36 @@ function sign(ctx, i, time, active, stamped) {
   ctx.fillStyle=active?'#573724':'rgba(54,45,36,.9)';ctx.fill();
   ctx.strokeStyle=active?'#ffd792':'#b79664';ctx.lineWidth=active?1.8:1.2;ctx.stroke();
   ctx.fillStyle=active?'#ffebb2':'#f4e0ba';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='600 21px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';ctx.fillText(d.name,0,1);
+  ctx.font=en?'600 14px "Palatino Linotype", "Book Antiqua", Georgia, serif':'600 21px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';
+  if(en){ctx.textAlign='left';ctx.fillText(name,left+28,1,w-58);}
+  else ctx.fillText(name,0,1);
   lamp(ctx,left+13,0,active||stamped?1.12:.91,time,active||stamped);
   if(stamped){
     ctx.fillStyle='#8d3f2f';ctx.fillRect(-43,20,86,26);
     ctx.strokeStyle='#d4b17a';ctx.lineWidth=1;ctx.strokeRect(-40,23,80,20);
-    ctx.font='19px "Theatre Kai", KaiTi, STKaiti, serif';
-    ctx.fillStyle='#fff0c9';ctx.fillText('已通关',0,33);
+    ctx.font=en?'13px "Palatino Linotype", "Book Antiqua", Georgia, serif':'19px "Theatre Kai", KaiTi, STKaiti, serif';
+    ctx.fillStyle='#fff0c9';ctx.fillText(L('已通关'),0,33,80);
   }
   chop(ctx,-left-14,0,d.chop,stamped);
   ctx.restore();
 }
 
 function compactSign(ctx, i, time, active, stamped, keyboardFocus) {
-  const door = doors[i], textEdge = door.name.length * 12;
+  const door = doors[i], name = signName(door.name), en = isEn();
+  const textEdge = en ? 0 : door.name.length * 12;
   ctx.save();
   ctx.translate(door.x, door.y);
-  ctx.font = '600 24px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';
+  ctx.font = en ? '600 19px "Palatino Linotype", "Book Antiqua", Georgia, serif' : '600 24px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';
+  const signEdge = en ? ctx.measureText(name).width / 2 : textEdge;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   ctx.lineWidth = 4;
   ctx.strokeStyle = '#342818';
   ctx.fillStyle = active ? '#ffe3a2' : '#fff1d3';
-  ctx.strokeText(door.name, 0, 0);
-  ctx.fillText(door.name, 0, 0);
-  lamp(ctx, -textEdge - 13, 0, active ? 1.12 : .91, time, active || stamped);
+  if (en) { ctx.strokeText(name, 0, 0, 320); ctx.fillText(name, 0, 0, 320); }
+  else { ctx.strokeText(name, 0, 0); ctx.fillText(name, 0, 0); }
+  lamp(ctx, -signEdge - 13, 0, active ? 1.12 : .91, time, active || stamped);
   if (stamped) {
     ctx.beginPath();
     ctx.moveTo(textEdge + 7, 1);
@@ -216,11 +228,11 @@ function compactSign(ctx, i, time, active, stamped, keyboardFocus) {
     ctx.stroke();
   }
   if (active && keyboardFocus) {
-    ctx.font = '600 16px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';
+    ctx.font = en ? '600 14px "Palatino Linotype", "Book Antiqua", Georgia, serif' : '600 16px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';
     ctx.strokeStyle = '#342818';
     ctx.lineWidth = 3;
-    ctx.strokeText('回车入戏', 0, 24);
-    ctx.fillText('回车入戏', 0, 24);
+    if (en) { ctx.strokeText(L('回车入戏'), 0, 24, 220); ctx.fillText(L('回车入戏'), 0, 24, 220); }
+    else { ctx.strokeText('回车入戏', 0, 24); ctx.fillText('回车入戏', 0, 24); }
   }
   ctx.restore();
 }

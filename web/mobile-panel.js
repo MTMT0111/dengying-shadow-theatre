@@ -1,3 +1,6 @@
+import {translate,dialogueTranslation} from './english.js';
+import {isEn} from './lang.js';
+
 export function createMobilePanel(root, activate) {
   const copy = root.querySelector('.mobile-copy');
   const title = root.querySelector('.mobile-title');
@@ -13,8 +16,10 @@ export function createMobilePanel(root, activate) {
 
   score.append(...Array.from({length: 5}, () => document.createElement('div')));
 
+  const shown = value => isEn() ? (translate(value) || dialogueTranslation(value) || value) : value;
   function setText(element, value = '') {
-    if (element.textContent !== value) element.textContent = value;
+    const next = shown(value);
+    if (element.textContent !== next) element.textContent = next;
     element.toggleAttribute('hidden', !value);
   }
 
@@ -89,7 +94,8 @@ export function createMobilePanel(root, activate) {
     }
     for (const {id, label, lane, active, disabled} of panel.buttons) {
       const button = buttons.get(id);
-      if (button.textContent !== label) button.textContent = label;
+      const nextLabel = shown(label);
+      if (button.textContent !== nextLabel) button.textContent = nextLabel;
       if (lane && button.dataset.lane !== String(lane)) button.dataset.lane = lane;
       if (!lane && button.dataset.lane) delete button.dataset.lane;
       button.classList.toggle('active', Boolean(active));

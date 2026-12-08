@@ -2,6 +2,7 @@ import { Stage, actionKeys, vertical, horizontal } from './theatre-base.js';
 import { pt, oval, clamp, toward, book, line, curve, leaf, path } from './theatre-ink.js';
 import { libretti, poems, stations } from './story-libretto.js';
 import { drawDialogue, drawVerse, drawPaired, drawTask, cueAt, prop, goldenVeil, monk, pairedWings } from './story-paint.js';
+import {L,isEn} from './lang.js';
 
 const floorLines = { liangzhu: [710, 716, 696], wjiapo: [727, 720, 684], baishe: [729, 701, 730] };
 const places = {
@@ -611,9 +612,9 @@ export class Story extends Stage {
     c.restore();
     // One short cue, no paragraph.
     c.fillStyle = 'rgba(247,230,193,.86)';
-    c.font = '21px "Theatre Kai",KaiTi,STKaiti,serif';
+    c.font = isEn() ? '18px "Palatino Linotype","Book Antiqua",Georgia,serif' : '21px "Theatre Kai",KaiTi,STKaiti,serif';
     c.textAlign = 'center';
-    c.fillText('移灯照影', 800, 92);
+    c.fillText(L('移灯照影'), 800, 92, 900);
     c.restore();
   }
   interact() {

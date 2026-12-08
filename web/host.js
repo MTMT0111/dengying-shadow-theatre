@@ -5,12 +5,14 @@ import {StageSound} from './sound.js';
 import {createPauseMenu} from './pause-menu.js';
 import {createCamera} from './camera.js';
 import {createMobilePanel} from './mobile-panel.js';
+import {initLanguage,setText} from './lang.js';
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), canvas=$('screen'), output=canvas.getContext('2d',{alpha:false});
 const camera=createCamera(canvas), portrait=matchMedia('(orientation: portrait) and (pointer: coarse)');
 const touch=matchMedia('(pointer: coarse)'), pad=$('touchControls'), touchKeys=new Map();
 const touchObjective=$('touchObjective');
+initLanguage();
 const typeReady=document.fonts.load('24px "Theatre Kai"','灯').catch(()=>[]);
 const names={jiehuodu:'借火渡',nezha:'哪吒闹海',wukong:'三借芭蕉扇',liangzhu:'梁祝',xixiang:'西厢记',wjiapo:'武家坡',baishe:'白蛇传·断桥'};
 const route=Object.keys(names);
@@ -346,8 +348,8 @@ function frame(now){
   let objective='';
   if(portrait.matches&&touchMode==='story')objective=state.task??'';
   if(portrait.matches&&touchMode==='battle')objective=state.mobileBattleStatus??'';
-  if(touchObjective.textContent!==objective){
-    touchObjective.textContent=objective;touchObjective.hidden=!objective;
+  if((touchObjective.dataset.zh||'')!==objective){
+    setText(touchObjective,objective);touchObjective.hidden=!objective;
   }
   if(portrait.matches){
     camera.frame(mode,state,dt,pointer!==null,state?.cameraFull);

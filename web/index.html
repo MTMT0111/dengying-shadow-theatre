@@ -10,6 +10,7 @@
   <link rel="preload" as="image" href="./assets/art/map.webp">
   <link rel="preload" as="font" href="./assets/fonts/theatre-kai.woff" type="font/woff" crossorigin>
   <link rel="stylesheet" href="./stage.css">
+  <link rel="stylesheet" href="./lang.css">
 </head>
 <body>
 <main id="stage" data-mode="loading">
@@ -30,10 +31,12 @@
     <div class="map-buttons">
       <button id="startFirst" type="button">从借火渡开演</button>
       <button id="selectPlay" type="button" aria-haspopup="dialog" aria-controls="rest">选戏</button>
+      <button class="lang-toggle" data-no-i18n type="button" aria-label="Switch to English" aria-pressed="false">EN</button>
       <span id="sealCount"></span>
     </div>
   </section>
   <div class="stage-actions" id="stageActions" hidden>
+    <button class="lang-toggle" data-no-i18n type="button" aria-label="Switch to English" aria-pressed="false">EN</button>
     <button id="mute" type="button" aria-pressed="false" aria-keyshortcuts="M" title="静音 · M">静音</button>
     <button id="soundSettings" type="button" aria-haspopup="dialog" aria-controls="audioDialog" aria-keyshortcuts="O" title="声音设置 · O">声音设置</button>
     <button id="menuToggle" type="button" aria-label="暂停菜单" aria-haspopup="dialog" aria-expanded="false" title="暂停 · Esc / P">歇场</button>

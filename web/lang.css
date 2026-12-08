@@ -1,0 +1,63 @@
+/* Language switch and English control typography. */
+.lang-toggle{
+  min-width:42px;
+  padding:4px 8px;
+  border:1px solid #c8a373;
+  border-radius:2px;
+  background:#5b3c29;
+  color:#ffe8b5;
+  font:600 15px/1.1 "Palatino Linotype","Book Antiqua",Georgia,serif;
+  letter-spacing:.04em;
+  cursor:pointer;
+}
+.lang-toggle:hover,.lang-toggle:focus-visible{
+  background:#7a4d33;
+  outline:2px solid #ffe8b5;
+  outline-offset:2px;
+}
+#stage[data-mode="map"] .stage-actions .lang-toggle{display:none}
+body.lang-en .stage-actions button{
+  padding:4px 9px;
+  font:15px/1.2 "Palatino Linotype","Book Antiqua",Georgia,serif;
+  letter-spacing:0;
+}
+body.lang-en .map-buttons button,
+body.lang-en .curtain-buttons button,
+body.lang-en .mobile-buttons button{
+  font:16px/1.25 "Palatino Linotype","Book Antiqua",Georgia,serif;
+  letter-spacing:0;
+}
+body.lang-en .map-intro,
+body.lang-en .map-actions{
+  font:16px/1.4 "Palatino Linotype","Book Antiqua",Georgia,serif;
+}
+body.lang-en .theme-copy{
+  font:15px/1.4 "Palatino Linotype","Book Antiqua",Georgia,serif;
+}
+body.lang-en .theme-copy strong{
+  letter-spacing:.04em;
+}
+body.lang-en .theme-copy strong span{display:none}
+body.lang-en .pause-paper,
+body.lang-en .audio-paper,
+body.lang-en .curtain-paper{
+  font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;
+}
+body.lang-en .pause-paper h2,
+body.lang-en .audio-paper h2{
+  letter-spacing:.02em;
+}
+body.lang-en .pause-actions button{
+  font-size:17px;
+}
+body.lang-en .touch-controls button{
+  font:14px/1 "Palatino Linotype","Book Antiqua",Georgia,serif;
+  min-width:44px;
+}
+@media(max-width:640px),(max-height:520px){
+  body.lang-en .stage-actions button{font-size:12px;padding:3px 6px}
+  .lang-toggle{min-width:36px;padding:3px 6px;font-size:12px}
+}
+@media(max-width:520px){
+  .theme-plaque{display:none}
+}
