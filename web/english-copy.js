@@ -1,6 +1,14 @@
 // Supplementary English only. The original Chinese script remains authoritative.
 // Poetic lines below are translations made for this edition.
 const copy = `
+旧戏匣|Earlier plays
+幕后操偶|Puppet studio
+七折同台|Full cast
+梁祝 · 书院对诗|Butterfly Lovers · Poetry
+武家坡 · 解红线|Wujiapo · Red Thread
+印蝶笺|Print butterfly
+留影|Save picture
+再演一遍|Encore
 借火渡|Borrowing a Flame
 哪吒闹海|Nezha Stirs the Sea
 三借芭蕉扇|Borrowing the Fan Thrice
@@ -15,7 +23,13 @@ const copy = `
 灯一亮，戏就开场。光在，影才有戏。|A lamp is lit; the play begins. Where there is light, shadows come alive.
 点戏台入戏，左右拖动看其他戏台|Tap a theatre to enter; drag sideways to explore.
 点戏台入戏，或按数字一到七选戏|Choose a theatre, or press 1–7.
-从借火渡开演|Begin with Borrowing a Flame
+开演|Play
+并蝶|Wings
+合袖|Stitch
+护行|Shelter
+按左右方括号换戏，回车开演。数字一到七可直接选戏。|Use [ and ] to choose. Enter starts a play. 1–7 are shortcuts.
+听戏|Listen
+收声|Stop aria
 选戏|Choose a Play
 静音|Mute
 声音设置|Sound Settings

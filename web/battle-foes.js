@@ -70,7 +70,7 @@ function launch(b,e){
     e.rest=e.boss?(e.form===2?1.18:1.43):1.2;
     e.reel=e.boss?.52:.27;
   }
-  b.sound(b.fire?'wood':'water');
+  b.sound(b.fire?'wood':e.kind===2&&move.toLowerCase().includes('drum')?'gong':'water');
 }
 export function tickFoes(b,dt){
   for(const e of b.foes){
@@ -87,6 +87,10 @@ export function tickFoes(b,dt){
       }
     }
     if(e.tele>0){
+      // Keep the two preparation strokes and the launch on the same clock
+      // as the player's drum exercise. A silent game still shows the ripples.
+      const beating=!b.fire&&e.kind===2&&e.move.toLowerCase().includes('drum');
+      if(beating&&(e.tele===e.wind||(e.tele>e.wind*.5&&e.tele-dt<=e.wind*.5)))b.sound('wood');
       e.tele-=dt;
       if(e.tele<=0){e.tele=0;launch(b,e);}
       continue;

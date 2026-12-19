@@ -44,6 +44,7 @@ const pairs = {
 };
 const sceneState = (p) => p.evaluate(() => window.dengyingState());
 async function rehearse(browser, key, input, branch) {
+  if (key === 'wjiapo') return require('./verify-red-thread.cjs')(browser, target, dir, input);
   const dimensions = (process.env.VIEWPORT || '1440x810').split('x').map(Number);
   const p = await browser.newPage({ viewport: { width: dimensions[0], height: dimensions[1] }, locale: 'zh-CN' }),
     errs = [];
@@ -127,10 +128,10 @@ async function rehearse(browser, key, input, branch) {
   }
   await p.goto(target, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => window.dengyingState?.().mode === 'map');
-  if (mouse) {
-    const m = { liangzhu: [1184, 633], wjiapo: [258, 441], baishe: [1341, 448] }[key];
-    await click(...m);
-  } else await p.keyboard.press({ liangzhu: 'Digit4', wjiapo: 'Digit6', baishe: 'Digit7' }[key]);
+  if (key==='liangzhu') {
+    await p.click('#menuToggle');await p.click('#archive');await p.click('[data-classic=liangzhu]');
+  } else if (mouse) await click(1178,410);
+  else await p.keyboard.press('Digit7');
   await p.waitForFunction((k) => dengyingState().key === k && dengyingState().mode === 'play', key);
   const start = Date.now();
   let lastAct = -1,
@@ -171,12 +172,8 @@ async function rehearse(browser, key, input, branch) {
         assert(s.barrierRetries >= 1);
         assert.equal(s.onBoat, false);
       }
-      if (key === 'wjiapo') {
-        assert.equal(s.branches.home, branch ? 'warm' : 'account');
-        assert(s.actions.includes('合断边'));
-      }
       const secs = +((Date.now() - start) / 1000).toFixed(1);
-      await p.getByRole('button', { name: '回戏图', exact: true }).click();
+      await p.locator('#returnMap').click();
       await p.waitForFunction(() => dengyingState().mode === 'map', undefined, { timeout: 11000 });
       assert((await sceneState(p)).seals.includes(key));
       await p.reload({ waitUntil: 'domcontentloaded' });
@@ -221,6 +218,12 @@ async function rehearse(browser, key, input, branch) {
       await p.waitForTimeout(90);
       assert.equal((await sceneState(p)).dialogue, null);
       await photo('entry-' + s.act);
+    }
+    if (s.stageAction === 'interlude') {
+      await holdDir();
+      await p.keyboard.press('Space');
+      await p.waitForTimeout(150);
+      continue;
     }
     if (s.stageAction === 'explore') {
       const delta = s.physicalTarget - s.playerX,
@@ -362,8 +365,8 @@ async function rehearse(browser, key, input, branch) {
         out.map((r) => ({
           input: r.input,
           time: r.secs,
-          actions: r.actions.length,
-          poems: r.answers.length,
+          actions: r.actions?.length ?? r.swaps,
+          poems: r.answers?.length ?? 0,
           returned: r.returnedToMap
         }))
       );

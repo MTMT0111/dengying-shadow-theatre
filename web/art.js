@@ -1,6 +1,13 @@
 import catalog from './assets/art/catalog.js';
+import {carveCostume} from './costume-cuts.js';
 import {eastSea,leaveEastSea,groundPrint,leatherPart,mountEastSea,mountLeather,unmountEastSea} from './nezha-scenery.js';
 
+// The perforated costume uses the original arm plates. Register its pins
+// in the same normalized body space so hand targets stay in world coordinates.
+catalog.sizes['jiehuodu-core']=[725,2170];
+catalog.sizes['jiehuodu-child']=[987,1594];
+Object.assign(catalog.rigs['jiehuodu-hero'],{shoulder:[.544,.248],sole:[.578,.996]});
+catalog.rigs['jiehuodu-partner'].rest=[.118,.307];
 const assetRoot = new URL('./assets/art/', import.meta.url);
 const screens = new Map();
 const loading = new Map();
@@ -8,8 +15,14 @@ const paintedShadows = new Map();
 const composed = new Map();
 const stageUse = new Map();
 const preparing = new Map();
-const mapIds = ['map', 'npc-porter', 'npc-carrier', 'npc-donkey'];
+const mapIds = ['map', 'map-title', 'npc-porter', 'npc-carrier', 'npc-donkey'];
 const keepMap = new Set(mapIds);
+const plates = {
+  'jiehuodu-core':'jiehuodu-carved', 'jiehuodu-child':'jiehuodu-carved-child',
+  'jiehuodu-bg-1':'jiehuodu-lantern-1',
+  'jiehuodu-bg-2':'jiehuodu-lantern-2', 'jiehuodu-bg-3':'jiehuodu-lantern-3'
+};
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const W = 1600, H = 900;
 const RAD = Math.PI / 180;
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
@@ -25,22 +38,44 @@ function canvas(w, h) {
   return element;
 }
 
-function load(id) {
-  if (screens.has(id)) return Promise.resolve();
-  if (loading.has(id)) return loading.get(id);
-  const task = new Promise((resolve, reject) => {
+function readPlate(id, file) {
+  return new Promise((resolve, reject) => {
     const image = new Image();
     image.decoding = 'async';
     image.onload = async () => {
       try {
         if (image.decode) await image.decode();
-        screens.set(id, image);
+        screens.set(id, carveCostume(id,image));
         resolve();
       } catch (e) { reject(e); }
     };
     image.onerror = () => reject(new Error('无法读取画件 ' + id));
-    image.src = new URL(id + '.webp', assetRoot).href;
-  }).finally(() => loading.delete(id));
+    image.src = new URL(file + '.webp', assetRoot).href;
+  });
+}
+
+async function restorePlate(id) {
+  const file=plates[id] || id;
+  try {
+    await readPlate(id, file);
+    return;
+  } catch {
+    await new Promise(resolve=>setTimeout(resolve,200));
+  }
+  try {
+    await readPlate(id, file);
+  } catch(error) {
+    // Preserve each opponent's outline, scale and behaviour when the full plate is unavailable.
+    if (catalog.monsters.includes(id)) return readPlate(id, 'small/'+id+'-small');
+    if (id.startsWith('jiehuodu-') && plates[id]) return readPlate(id, id);
+    throw error;
+  }
+}
+
+function load(id) {
+  if (screens.has(id)) return Promise.resolve();
+  if (loading.has(id)) return loading.get(id);
+  const task = restorePlate(id).finally(() => loading.delete(id));
   loading.set(id, task);
   return task;
 }
@@ -81,6 +116,17 @@ function stageIds(key) {
 
 export function prepareMap(onProgress) {
   return prepare(mapIds, onProgress);
+}
+
+// Previews share the articulated cast. Only fetch the two selected roles,
+// keeping them out of the critical path for opening the scroll.
+export async function preparePreview(key) {
+  const ids=new Set();
+  for (const role of ['hero','partner']) {
+    const rig = catalog.rigs[key + '-' + role];
+    for (const id of [rig.body,rig.arm,rig.upper]) if (id) ids.add(id);
+  }
+  await prepare([...ids]);
 }
 
 export async function prepareStage(key, onProgress) {
@@ -137,7 +183,8 @@ export function img(id) {
     const flat = canvas(base.width, base.height);
     const g = flat.getContext('2d');
     g.drawImage(base, 0, 0);
-    g.drawImage(near, 0, Math.round(base.height * cut));
+    const y = Math.round(base.height * cut);
+    g.drawImage(near, 0, y, base.width, base.height-y);
     composed.set(id, flat);
   }
   return composed.get(id);
@@ -250,12 +297,9 @@ function atmosphere(g, mood, t, travel) {
 /* ---- living scenery -------------------------------------------------------
    The painted plates stay still; these layers are what the lamp and wind move.
    Everything is drawn in plate space so the camera parallax carries it along. */
-const smoothstep=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 
-/** Warp only the bamboo seen through the academy window. Columns of the plate
- *  are redrawn a few pixels sideways; the carved frame outside the clip never
- *  moves, so the window keeps its edge while the grove breathes. */
-function bambooWind(g,plate,t,dx){
+// Keep the carved window registered to the moving backplate.
+function bambooWind(g,t){
   const x=238,y=206,w=842,h=246;
   g.save();
   const clip=new Path2D(),r=36;
@@ -263,15 +307,6 @@ function bambooWind(g,plate,t,dx){
   clip.lineTo(x+w,y+h);clip.lineTo(x,y+h);clip.lineTo(x,y+r);
   clip.quadraticCurveTo(x,y,x+r,y);clip.closePath();
   g.clip(clip);
-  const sx=plate.width/W,sy=plate.height/H,slice=12;
-  for(let col=0;col<w;col+=slice){
-    const edge=Math.min(1,smoothstep(0,62,col),smoothstep(0,62,w-col-slice));
-    const top=smoothstep(0,26,y+8),bottom=smoothstep(0,24,y+h);
-    const amp=6.4*edge*Math.min(top,bottom);
-    const phase=(x+col)*.0072;
-    const shift=amp*(Math.sin(t*1.02+phase)+.42*Math.sin(t*1.87+phase*2.3+1.1));
-    g.drawImage(plate,(x+col)*sx,y*sy,(slice+2)*sx,h*sy,x+col+shift,y,slice+2.6,h);
-  }
   // Loose leaves crossing the light, darker than the painted grove.
   for(let i=0;i<9;i++){
     const k=hash(i+311),px=x+((k*w+t*(11+7*k))%(w+40))-20;
@@ -387,6 +422,7 @@ export function background(g, key, act = 0, camera = .5, time = 0) {
   const index=clamp(Math.floor(act),0,2), id=key+'-bg-'+(index+1);
   const plate=screens.get(id), near=screens.get(id+'-near');
   if(!plate || !near) return false;
+  if(reduce.matches){time=0;camera=.5;}
   if(key==='nezha'){
     eastSea(g,plate,near,catalog.near[id],index,camera,time);
     return true;
@@ -414,7 +450,7 @@ export function background(g, key, act = 0, camera = .5, time = 0) {
     const sy=y*plate.height/H, sh=height*plate.height/H;
     g.drawImage(plate,0,sy,plate.width,Math.min(plate.height-sy,sh+.8),-overscan+dx,y,wide,height+.65);
   }
-  if(key==='liangzhu'&&index===0)bambooWind(g,plate,time,distant);
+  if(key==='liangzhu'&&index===0)bambooWind(g,time);
   atmosphere(g,moods[key][index],time,travel);
   const closeOffset=travel*-42, closeOver=overscan;
   g.drawImage(near,-closeOver+closeOffset,top,W+closeOver*2,H-top);
@@ -422,13 +458,38 @@ export function background(g, key, act = 0, camera = .5, time = 0) {
   return true;
 }
 
+import {piercedPlate,gait,walkPlate,sleeve} from './leather.js';
+
+// A neckline support plus a control wire at each cuff. Points are normalized
+// against the body, except for cuffs painted on a separate forearm piece.
+//                    collar       front cuff     rear cuff (null for clasped hands)
+const tethers = {
+  'jiehuodu-core':       [[.589,.232],[.639,.483],[.639,.483]],
+  'jiehuodu-child':      [[.576,.318],[.215,.319],[.847,.474]],
+  'liangzhu-core':       [[.526,.267],[.630,.261],[.360,.477]],
+  'liangzhu-partner-core':[[.474,.273],[.423,.119],[.918,.457]],
+  'wjiapo-core':         [[.512,.246],[.631,.420],[.312,.483]],
+  'wjiapo-partner-core': [[.548,.341],[.416,.262],[.805,.580]],
+  'baishe-core':         [[.558,.253],[.713,.339],[.363,.478]],
+  'baishe-partner-core': [[.465,.313],[.443,.165],[.579,.578]],
+  'xixiang-core':        [[.525,.253],[.641,.232],[.393,.466]],
+  'xixiang-partner':     [[.505,.325],[.310,.323],null],
+  'nezha-core':          [[.579,.361],[.653,.524],[.452,.548]],
+  'nezha-partner-core':  [[.546,.357],[.388,.135],[.738,.577]],
+  'wukong-core':         [[.682,.371],[.600,.596],[.381,.561]],
+  'wukong-partner-core': [[.569,.303],[.435,.139],[.754,.559]],
+};
+
+// The projection is taken from the same pierced parts as the visible figure.
+// Alpha at every cutout survives, even inside the smallest sleeve patterns.
 function inkShadow(id) {
   if(paintedShadows.has(id)) return paintedShadows.get(id);
-  const im=screens.get(id);
-  const shade=canvas(Math.max(1,Math.round(im.width/3)),Math.max(1,Math.round(im.height/3)));
+  const im=piercedPlate(id,screens.get(id)), k=Math.min(1,600/Math.max(im.width,im.height));
+  const shade=canvas(Math.max(1,Math.round(im.width*k)),Math.max(1,Math.round(im.height*k)));
   const s=shade.getContext('2d');
   s.drawImage(im,0,0,shade.width,shade.height);
-  s.globalCompositeOperation='source-in'; s.fillStyle='#442d2b';s.fillRect(0,0,shade.width,shade.height);
+  s.globalCompositeOperation='source-in';
+  s.fillStyle='#291008';s.fillRect(0,0,shade.width,shade.height);
   paintedShadows.set(id,shade);
   return shade;
 }
@@ -444,27 +505,78 @@ function solveArm(start, goal, upper, lower, side) {
 }
 
 function atPin(g,id,pin,at,scale,angle,flip,shadow,motion) {
-  const im=shadow?inkShadow(id):screens.get(id);
+  const im=shadow?inkShadow(id):piercedPlate(id,screens.get(id));
   const [w,h]=catalog.sizes[id];
   g.save();g.translate(at.x,at.y);g.rotate(angle);g.scale(scale*flip,scale);
-  if(!shadow&&id.startsWith('nezha-'))leatherPart(g,im,id,-pin[0]*w,-pin[1]*h,w,h,motion);
+  if(id.startsWith('nezha-'))leatherPart(g,im,id,-pin[0]*w,-pin[1]*h,w,h,motion);
   else g.drawImage(im,-pin[0]*w,-pin[1]*h,w,h);
   g.restore();
 }
 
-function between(g,id,a,b,from,to,flip,shadow) {
-  const [w,h]=catalog.sizes[id], dx=(b[0]-a[0])*w, dy=(b[1]-a[1])*h;
-  const length=Math.hypot(dx,dy);
-  if(length<1) return;
-  const angle=Math.atan2(to.y-from.y,to.x-from.x)-Math.atan2(dy,dx*flip);
-  atPin(g,id,a,from,distance(from,to)/length,angle,flip,shadow);
+// Resolve the cut plate's two pins before painting either pass. Only its
+// longitudinal axis follows the hand's reach; the sleeve keeps its width.
+function link(id,root,tip,from,to,flip,unit) {
+  const [w,h]=catalog.sizes[id];
+  const dx=(tip[0]-root[0])*w*flip, dy=(tip[1]-root[1])*h;
+  const length=Math.hypot(dx,dy), span=Math.max(.001,distance(from,to));
+  const a=dx/length,b=dy/length, c=(to.x-from.x)/span,s=(to.y-from.y)/span;
+  const along=span/length,across=Math.sqrt(along*clamp(unit,along*.64,along*1.75));
+  const xx=(c*a*along+s*b*across)*flip, xy=(s*a*along-c*b*across)*flip;
+  const yx=c*b*along-s*a*across, yy=s*b*along+c*a*across;
+  return {
+    locate(uv){
+      const x=(uv[0]-root[0])*w,y=(uv[1]-root[1])*h;
+      return point(from.x+x*xx+y*yx,from.y+x*xy+y*yy);
+    },
+    paint(g,shadow){
+      g.save();g.transform(xx,xy,yx,yy,from.x,from.y);
+      if(id==='jiehuodu-arm'){
+        // Keep the hand and its embroidered cuff above the hanging sleeve.
+        g.beginPath();g.rect((.560-root[0])*w,-root[1]*h,w,h);g.clip();
+      }
+      g.drawImage(shadow?inkShadow(id):screens.get(id),-root[0]*w,-root[1]*h,w,h);
+      g.restore();
+    }
+  };
 }
 
-function bamboo(g,from,to,weight,alpha) {
-  g.save();g.globalAlpha*=alpha;g.lineWidth=weight;g.strokeStyle='#472f1e';g.lineCap='round';
-  g.beginPath();g.moveTo(from.x,from.y);g.lineTo(to.x,to.y);g.stroke();
+function bamboo(g,pin,end,width,shadow) {
+  const length=distance(pin,end);
+  if(length<1)return;
+  g.save();g.translate(pin.x,pin.y);g.rotate(Math.atan2(pin.x-end.x,end.y-pin.y));
+  // Narrow wire loop to a tapered bamboo shaft. Lashings are fixed to the
+  // shaft, so a lifted wrist carries its bindings along with it.
+  const neck=width*4.5;
+  g.beginPath();g.moveTo(-width*.20,0);g.lineTo(-width*.29,neck);
+  g.lineTo(-width*.60,length);g.lineTo(width*.60,length);
+  g.lineTo(width*.29,neck);g.lineTo(width*.20,0);g.closePath();
+  g.fillStyle=shadow?'#2e1509':'#241007';g.fill();
+  if(!shadow){
+    g.beginPath();g.moveTo(-width*.18,neck);g.lineTo(-width*.36,length);
+    g.lineTo(width*.08,length);g.lineTo(0,neck);g.closePath();
+    g.fillStyle='#945228';g.fill();
+    for(const at of [neck,neck+width*2.1,length-width*8]){
+      if(at<neck||at+width>=length)continue;
+      const span=width*(.99+.39*at/length);
+      g.fillStyle='#321205';g.fillRect(-span*.5,at,span,width*1.55);
+      g.fillStyle='#ba5326';g.fillRect(-span*.40,at+width*.26,span*.79,width*.93);
+      g.fillStyle='#e0af5d';g.fillRect(-span*.50,at+width*.87,span,width*.24);
+    }
+  }
   g.restore();
 }
+
+// Oxhide washers and two crossing stitches over the rotating pivots.
+function knot(g,pin,r) {
+  g.save();g.translate(pin.x,pin.y);g.scale(r,r);
+  for(const [radius,color] of [[1,'#34110a'],[.79,'#d99139'],[.55,'#60280c']]){
+    g.beginPath();g.arc(0,0,radius,0,Math.PI*2);g.fillStyle=color;g.fill();
+  }
+  g.strokeStyle='#ffe6a2';g.lineWidth=.22;g.lineCap='round';
+  g.beginPath();g.moveTo(-.32,-.33);g.lineTo(.32,.33);
+  g.moveTo(.32,-.33);g.lineTo(-.32,.33);g.stroke();g.restore();
+}
+
 
 /** x,y anchor the sole in virtual screen pixels. Explicit front/rear targets use the same space. */
 export function puppet(g,key,who,x,y,height,pose={}) {
@@ -472,13 +584,15 @@ export function puppet(g,key,who,x,y,height,pose={}) {
   const partner=who==='partner'||who===1;
   const rig=catalog.rigs[key+'-'+(partner?'partner':'hero')];
   if(!rig||!screens.has(rig.body)||height<=0) return null;
+  const step=gait(rig.body,pose,height);
   const foot=point(x,y), sole=rig.sole||[.51,.996], [bw,bh]=catalog.sizes[rig.body];
   const natural=partner?-1:1, flip=pose.mirror?-1:pose.facing && Math.sign(pose.facing)!==natural?-1:1;
-  const breathing=key==='nezha'?Math.sin((pose.time||0)*1.85)*.51*(1-clamp(Math.abs(pose.speed||0)/140)):0;
+  const t=reduce.matches?0:pose.time||0;
+  const breathing=t?Math.sin(t*(partner?1.73:1.85)+(partner?.86:0))*.48*(1-clamp(Math.abs(pose.speed||0)/140)):0;
   const facing=natural*flip, lean=((pose.lean||0)+breathing)*RAD, s=Math.sin(lean),c=Math.cos(lean),unit=height/bh;
   const onBody=uv=>{
     const lx=(uv[0]-sole[0])*bw*unit*flip, ly=(uv[1]-sole[1])*height;
-    return point(x+lx*c-ly*s,y+lx*s+ly*c);
+    return point(x+lx*c-ly*s,y+lx*s+ly*c+(step?.bob??0));
   };
   const shoulder=onBody(rig.shoulder||rig.elbow||[.48,.30]);
   let elbow=onBody(rig.elbow||[.49,.42]);
@@ -486,7 +600,7 @@ export function puppet(g,key,who,x,y,height,pose={}) {
   const depth=clamp(pose.depth||0), reach=clamp(pose.reach||0);
   const walk=clamp(pose.walk ?? Math.abs(pose.speed||0)/235);
   const stride=Math.sin(pose.stride||0)*walk, lift=clamp((pose.lift||0)/105);
-  const legs=rig.legs&&(walk>.008||lift>.008);
+  const legs=rig.legs&&(walk>.008||lift>.008)&&screens.has(key+'-stride-core');
   let rearShoulder, rearElbow;
   if(rig.arm) {
     let target=pose.front;
@@ -503,52 +617,87 @@ export function puppet(g,key,who,x,y,height,pose={}) {
     }
     front=point(target.x,target.y);
     if(rig.upper) {
-      const upper=rig.twoArms?height*.235:distance(shoulder,elbow);
-      const lower=height*(rig.twoArms ? .224 : .234);
+      const upper=rig.twoArms?height*.202:Math.max(height*.135,distance(shoulder,elbow));
+      const lower=height*(rig.twoArms ? .213 : .252);
       // Keep the shape of the original plates while ensuring the hand really reaches the handle.
       const adaptation=Math.max(1,distance(shoulder,front)/(upper+lower)*1.015);
       elbow=solveArm(shoulder,front,upper*adaptation,lower*adaptation,facing);
       if(rig.twoArms){
-        rearShoulder=point(shoulder.x-11*facing,shoulder.y+4);
-        rear=isPoint(pose.rear)?pose.rear:point(rearShoulder.x+facing*height*.115,rearShoulder.y+height*.33);
-        rearElbow=solveArm(rearShoulder,rear,height*.228,height*.218,facing);
+        rearShoulder=point(shoulder.x-height*.031*facing,shoulder.y+height*.013);
+        rear=isPoint(pose.rear)?pose.rear:point(rearShoulder.x-facing*height*.064,rearShoulder.y+height*.25);
+        rearElbow=solveArm(rearShoulder,rear,height*.188,height*.200,facing);
       }
     }
   }
+  const [collarUV,cuffUV,backUV]=tethers[rig.body];
+  const armUnit=rig.twoArms?unit*.39:unit;
+  const upperLink=(a,b)=>link(rig.upper,rig.upperRoot,rig.upperTip,a,b,flip,armUnit);
+  const lowerLink=(a,b)=>link(rig.arm,rig.armRoot,rig.armTip,a,b,flip,armUnit);
+  const upper=rig.upper&&!rig.twoArms&&upperLink(shoulder,elbow), lower=rig.arm&&lowerLink(elbow,front);
+  const farLower=rig.twoArms&&lowerLink(rearElbow,rear);
+  const collar=onBody(collarUV);
+  const cuff=lower?lower.locate(cuffUV):onBody(cuffUV);
+  const back=farLower?farLower.locate(backUV):backUV&&onBody(backUV);
+  const rods=pose.rods!==false;
+  const rodEnd=Number.isFinite(pose.rodEnd)?pose.rodEnd:910;
+  const size=clamp(height/350,.18,1.45);
+  const support=point(x-facing*height*.28,rodEnd);
+  const control=point(x+(cuff.x-x)*.43+facing*height*.13,rodEnd);
+  const farControl=back&&point(x+(back.x-x)*.32-facing*height*.038,rodEnd);
+  const motion={time:pose.time,walk};
+  // Both sleeve layers hinge on the same elbow and wrist, including the shadow.
+  const drift=reduce.matches?0:(pose.lag||0)*.16+Math.sin(t*2.47)*.029-walk*.096*facing;
   g.save();g.globalAlpha*=clamp(pose.alpha??1);
   if(key==='nezha'){
     g.imageSmoothingQuality='high';
     groundPrint(g,screens.get(rig.body),x,y,height,sole,flip,lean,pose.lift||0);
   }
-  if(pose.rods!==false){
-    const end=Math.max(837,y+height*.22);
-    bamboo(g,shoulder,point(x-facing*height*.19,end),2,.28);
-    bamboo(g,front,point(x+facing*height*.22,end-5),1.8,.34);
-    if(rig.other||rig.twoArms) bamboo(g,rear,point(x+facing*height*.065,end-1),1.5,.28);
-  }
   for(const shadow of [true,false]){
     g.save();
-    if(shadow) {
-      const offset=key==='nezha'?1.7:3;
-      g.globalAlpha*=(key==='nezha'?.12:.17)+depth*.14;g.translate(offset+depth*11,offset+depth*5);
+    if(shadow){
+      // Project outward from the lamp at stage centre. Raising a figure away
+      // from the screen spreads its shadow without moving the gameplay pins.
+      const spread=1+(.009+depth*.02)*Math.min(size,1);
+      const lightX=pose.lightX??800,lightY=pose.lightY??550;
+      g.globalAlpha*=.31+depth*.08;
+      g.translate(lightX,lightY);g.scale(spread,spread);g.translate(-lightX,-lightY);
+    }else if(depth)g.globalAlpha*=1-depth*.11;
+    if(rods){
+      bamboo(g,collar,support,3.35*size,shadow);
+      if(back)bamboo(g,back,farControl,2.4*size,shadow);
+      bamboo(g,cuff,control,2.7*size,shadow);
     }
-    else if(depth)g.globalAlpha*=1-depth*.11;
-    if(legs){
-      atPin(g,key+'-leg-b',rig.legs[3],onBody(rig.legs[1]),unit,lean+(.39*stride+.52*lift)*flip,flip,shadow);
-    }
+    if(legs)atPin(g,key+'-leg-b',rig.legs[3],onBody(rig.legs[1]),unit,lean+(.39*stride+.52*lift)*flip,flip,shadow);
     if(rig.twoArms){
-      g.save();
-      if(!shadow)g.globalAlpha*=.85;
-      between(g,rig.upper,rig.upperRoot,rig.upperTip,rearShoulder,rearElbow,flip,shadow);
-      between(g,rig.arm,rig.armRoot,rig.armTip,rearElbow,rear,flip,shadow);
+      g.save();if(!shadow)g.globalAlpha*=.90;
+      sleeve(g,rearShoulder,rearElbow,height,flip,false,shadow);
+      sleeve(g,rearElbow,back,height,flip,true,shadow,drift*.76);
+      farLower.paint(g,shadow);
+      if(!shadow){
+        knot(g,rearElbow,4.15*size);
+        if(rods)knot(g,back,3.25*size);
+      }
       g.restore();
-    } else if(rig.upper){
-      between(g,rig.upper,rig.upperRoot,rig.upperTip,shoulder,elbow,flip,shadow);
+    }else if(upper)upper.paint(g,shadow);
+    if(step){
+      const body=shadow?inkShadow(rig.body):piercedPlate(rig.body,screens.get(rig.body));
+      walkPlate(g,body,step,foot,sole,[unit*bw,height],lean,flip,shadow);
+    }else atPin(g,legs?key+'-stride-core':rig.body,sole,foot,unit,lean,flip,shadow,motion);
+    if(legs)atPin(g,key+'-leg-a',rig.legs[2],onBody(rig.legs[0]),unit,lean-(.43*stride+.44*lift)*flip,flip,shadow);
+    if(rig.twoArms){
+      sleeve(g,shoulder,elbow,height,flip,false,shadow);
+      sleeve(g,elbow,cuff,height,flip,true,shadow,drift);
     }
-    atPin(g,legs?key+'-stride-core':rig.body,sole,foot,unit,lean,flip,shadow,{time:pose.time,walk});
-    if(legs) atPin(g,key+'-leg-a',rig.legs[2],onBody(rig.legs[0]),unit,lean-(.43*stride+.44*lift)*flip,flip,shadow);
-    if(rig.twoArms) between(g,rig.upper,rig.upperRoot,rig.upperTip,shoulder,elbow,flip,shadow);
-    if(rig.arm) between(g,rig.arm,rig.armRoot,rig.armTip,elbow,front,flip,shadow);
+    if(lower)lower.paint(g,shadow);
+    if(!shadow){
+      if(rig.twoArms)knot(g,shoulder,4.45*size);
+      if(lower)knot(g,elbow,4.55*size);
+      if(rods){
+        if(distance(collar,shoulder)>11*size || !rig.twoArms)knot(g,collar,3.6*size);
+        knot(g,cuff,3.45*size);
+        if(back&&!rig.twoArms)knot(g,back,3.25*size);
+      }
+    }
     g.restore();
   }
   g.restore();

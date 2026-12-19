@@ -78,7 +78,7 @@ async function run(browser, variant) {
     }
     await page.goto(url,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(() => window.dengyingState?.().mode === 'map');
-    if(variant==='miss')await click(430,705);else await page.keyboard.press('Digit5');
+    if(variant==='miss')await click(583,722);else await page.keyboard.press('Digit5');
     await page.waitForFunction(() => dengyingState().key === 'xixiang' && dengyingState().phase === 'approach');
     assert(!(await state()).seals.includes('xixiang'), 'Test must begin without a completion stamp');
     if(variant==='keys')await shot('courtyard-entry');
@@ -156,7 +156,7 @@ async function run(browser, variant) {
         await respond(pointer);await page.waitForFunction(()=>dengyingState().replyIndex===2);
         await respond(pointer);await shot('reply');
         await respond(pointer);await page.waitForFunction(() => dengyingState().seals.includes('xixiang'));
-        await page.getByRole('button',{name:'回戏图',exact:true}).click();
+        await page.locator('#returnMap').click();
         await page.waitForFunction(()=>dengyingState().mode==='map',undefined,{timeout:10000});
         assert((await state()).seals.includes('xixiang'));
         break;

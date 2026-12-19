@@ -29,6 +29,44 @@ const cues = {
 const cueFiles = new Set(Object.entries(cues).map(([name, cue]) => cue.file ?? name));
 const cueLimits = {action: 2, impact: 2, transition: 1, qin: 2};
 const masterLevel = .82;
+const zhengFiles = ['zheng-a3','zheng-g4','zheng-d5'];
+// Measured quiet lead-in of these three original recordings, before the attack.
+const cueLead = {gong: .050, coin: .023, water: .029};
+
+// Both the lantern stage and the guzheng score use the audible clock. The
+// render queue may run ahead of the speakers, especially on a phone.
+function audibleTime(ctx) {
+  const now = ctx.currentTime, stamp = ctx.getOutputTimestamp?.();
+  if (stamp?.performanceTime > 0) {
+    const drift = Math.max(0, Math.min(.07, (performance.now() - stamp.performanceTime) / 1000));
+    return Math.min(now, stamp.contextTime + drift);
+  }
+  return now - (ctx.outputLatency || ctx.baseLatency || 0);
+}
+
+// Measure the solo stem before mixing it with the accompaniment. A short
+// release follows sung syllables without jittering on individual cycles.
+const levelRate = 60;
+const envelopes = new WeakMap();
+function voiceEnvelope(buffer) {
+  if (envelopes.has(buffer)) return envelopes.get(buffer);
+  const samples = buffer.getChannelData(0);
+  const levels = new Float32Array(Math.ceil(buffer.duration * levelRate) + 1);
+  let level = 0;
+  for (let i=0; i<levels.length-1; i++) {
+    const from = Math.floor(i * buffer.sampleRate / levelRate);
+    const end = Math.min(samples.length, Math.floor((i+1) * buffer.sampleRate / levelRate));
+    let sum = 0;
+    for (let j=from; j<end; j++) sum += samples[j] * samples[j];
+    const rms = Math.sqrt(sum / Math.max(1, end-from));
+    const target = Math.min(1, Math.max(0, (rms - .008) * 2.1));
+    level += (target-level) * (target > level ? .48 : .17);
+    levels[i] = level < .002 ? 0 : level;
+  }
+  envelopes.set(buffer, levels);
+  return levels;
+}
+
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const fileURL = name => new URL('./assets/audio/' + name + '.mp3', import.meta.url);
 
@@ -173,6 +211,12 @@ export class StageSound {
 
   startPlayback() {
     if (!this.canPlay()) return;
+    // Let the approach to the table cover loading and decoding the samples.
+    // startZheng shares these promises and retries a failed fetch on demand.
+    if (this.key === 'xixiang' || this.key === 'wjiapo') {
+      const files = this.key === 'xixiang' ? zhengFiles : ['wjiapo-voice'];
+      for (const name of files) if (!this.cache.has(name)) this.buffer(name).catch(() => {});
+    }
     this.startBed();
     this.entrance();
   }
@@ -208,8 +252,7 @@ export class StageSound {
     const take = {nodes:new Set(), bus:null, samples:null, start:0};
     this.zheng = take;
     if (!await this.unlock()) throw new Error('Audio gesture required');
-    const names = ['zheng-a3','zheng-g4','zheng-d5'];
-    const samples = await Promise.all(names.map(name => this.buffer(name)));
+    const samples = await Promise.all(zhengFiles.map(name => this.buffer(name)));
     if (this.zheng !== take || this.key !== 'xixiang' || this.disposed) return null;
     take.samples = samples;
     take.bus = this.ctx.createGain();
@@ -221,14 +264,7 @@ export class StageSound {
     let last = 0;
     return {
       position: () => {
-        const ctx = this.ctx;
-        const stamp = ctx.getOutputTimestamp?.();
-        let audible = ctx.currentTime;
-        if (ctx.state === 'running' && stamp && stamp.performanceTime > 0) {
-          const drift = Math.max(0,Math.min(.07,(performance.now()-stamp.performanceTime)/1000));
-          audible = Math.min(ctx.currentTime,stamp.contextTime+drift);
-        }
-        last = Math.max(last, audible-take.start);
+        if (this.canPlay()) last = Math.max(last, audibleTime(this.ctx) - take.start);
         return last;
       },
       strike: (pitch, gain = .65) => {
@@ -273,6 +309,49 @@ export class StageSound {
     this.entrance();
   }
 
+  get ariaPlaying() {
+    return this.key === 'map' && Boolean(this.voiceRequest || this.voice);
+  }
+
+  get ariaTime() {
+    const voice = this.voice;
+    if (!voice) return 0;
+    if (this.canPlay()) voice.time = Math.max(voice.time, audibleTime(this.ctx) - voice.start);
+    return Math.min(voice.time, voice.source.buffer.duration);
+  }
+
+  get ariaLevel() {
+    const levels = this.voice?.levels;
+    if (!levels || this.muted || !this.musicLevel) return 0;
+    const at = this.ariaTime * levelRate, i = Math.floor(at);
+    if (i+1 >= levels.length) return 0;
+    return levels[i] + (levels[i+1]-levels[i]) * (at-i);
+  }
+
+  async toggleAria() {
+    if (this.ariaPlaying) {
+      this.clearVoice();
+      return false;
+    }
+    if (this.key !== 'map' || this.disposed || this.paused || this.muted ||
+        !this.musicLevel || this.away || document.hidden) return false;
+
+    const request = {};
+    this.voiceRequest = request;
+    try {
+      if (!await this.unlock() || this.voiceRequest !== request) return false;
+      const buffer = await this.buffer('wjiapo-voice');
+      if (this.voiceRequest !== request || this.disposed) return false;
+      // Scheduling on the shared context preserves the playhead while the menu is open.
+      this.playVoice(buffer, vocals.wjiapo);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      if (this.voiceRequest === request) this.voiceRequest = null;
+    }
+  }
+
   entrance() {
     const key = this.key;
     if (this.index !== 2 || !has(vocals, key) ||
@@ -282,25 +361,34 @@ export class StageSound {
     this.voiceRequest = request;
     this.buffer(key + '-voice').then(buffer => {
       if (this.voiceRequest !== request || !this.canPlay()) return;
-      const now = this.ctx.currentTime;
-      // Wujiapo's bed already contains a different singer. Fade it out ahead of the entrance.
-      this.mixForVoice(true);
       this.voicePlayed = true;
-      const voice = this.oneShot(buffer, vocals[key], this.musicVolume, now + .19);
-      this.voice = voice;
-      voice.source.addEventListener('ended', () => {
-        if (this.voice !== voice || this.disposed) return;
-        this.voice = null;
-        this.mixForVoice(false);
-      }, {once: true});
+      this.playVoice(buffer, vocals[key]);
     }).catch(() => {}).finally(() => {
       if (this.voiceRequest === request) this.voiceRequest = null;
     });
   }
 
+  playVoice(buffer, level) {
+    const levels = voiceEnvelope(buffer);
+    // The solo recording already includes its own pickup. Duck the bed while
+    // the actor prepares the first phrase, without adding a second delay.
+    const start = this.ctx.currentTime + .012;
+    const voice = this.oneShot(buffer, level, this.musicVolume, start);
+    Object.assign(voice, {start, time:0, levels});
+    this.voice = voice;
+    this.mixForVoice(true);
+    voice.source.addEventListener('ended', () => {
+      if (this.voice !== voice || this.disposed) return;
+      this.voice = null;
+      this.mixForVoice(false);
+    }, {once: true});
+  }
+
   mixForVoice(playing) {
     const now = this.ctx.currentTime;
-    ramp(this.music.gain, playing ? 0 : 1,
+    // Keep a little guzheng on the map. Wujiapo's own bed contains another singer.
+    const bedLevel = this.key === 'map' ? .13 : 0;
+    ramp(this.music.gain, playing ? bedLevel : 1,
       now, playing ? .17 : .75);
     this.duckEffectsForVoice(playing);
   }
@@ -319,18 +407,18 @@ export class StageSound {
     this.mixForVoice(false);
   }
 
-  oneShot(buffer, level, destination, start, length = buffer.duration, rate = 1) {
+  oneShot(buffer, level, destination, start, length = buffer.duration, rate = 1, offset = 0) {
     const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     source.buffer = buffer;
     source.playbackRate.value = rate;
     gain.gain.value = level;
-    if (length < buffer.duration / rate) {
+    if (length < (buffer.duration - offset) / rate) {
       gain.gain.setValueAtTime(level, start + length - .12);
       gain.gain.linearRampToValueAtTime(0, start + length);
     }
     source.connect(gain).connect(destination);
     source.onended = () => { source.disconnect(); gain.disconnect(); };
-    source.start(start, 0, length * rate);
+    source.start(start, offset, length * rate);
     return {source, gain};
   }
 
@@ -360,15 +448,18 @@ export class StageSound {
     const cue = cues[name], epoch = this.hitEpoch, requested = performance.now();
     if (requested - (this.lastCue.get(name) ?? -Infinity) < cue.interval * 1000) return;
     this.lastCue.set(name, requested);
-    this.buffer(cue.file ?? name).then(buffer => {
-      if (this.hitEpoch !== epoch || !this.canPlay() || this.muted || performance.now() - requested > 450) return;
+    const file = cue.file ?? name;
+    const maxDelay = cue.group === 'transition' ? 270 : 110;
+    this.buffer(file).then(buffer => {
+      if (this.hitEpoch !== epoch || !this.canPlay() || this.muted || performance.now() - requested > maxDelay) return;
       const playing = [...this.fx].filter(item => !item.stopping && item.group === cue.group);
       if (playing.length >= cueLimits[cue.group]) this.retire(playing[0], .04);
       const now = this.ctx.currentTime;
       const rate = cue.rate ?? 1;
-      const natural = buffer.duration / rate;
+      const offset = cueLead[file] ?? 0;
+      const natural = (buffer.duration - offset) / rate;
       const length = Math.min(natural, cue.length ?? natural);
-      const item = this.oneShot(buffer, cue.gain, this.effects, now, length, rate);
+      const item = this.oneShot(buffer, cue.gain, this.effects, now, length, rate, offset);
       item.group = cue.group;
       this.trackCue(item);
       if (cue.group === 'qin') {
@@ -384,6 +475,7 @@ export class StageSound {
     const previousMusic = this.musicLevel, previousEffects = this.effectsLevel;
     this.musicLevel = music;
     this.effectsLevel = effects;
+    if (!music && this.ariaPlaying) this.clearVoice();
     if (!this.ctx || this.disposed) return;
 
     const now = this.ctx.currentTime;
@@ -403,6 +495,7 @@ export class StageSound {
   }
   mute(value) {
     this.muted = Boolean(value);
+    if (this.muted && this.ariaPlaying) this.clearVoice();
     this.syncPower();
   }
   syncPower() {
@@ -412,17 +505,18 @@ export class StageSound {
     ramp(this.master.gain, sleep || this.muted ? 0 : masterLevel, ctx.currentTime, .035);
     if (sleep || this.muted) this.clearCues();
     if (sleep) {
-      if (document.hidden || this.away || this.key === 'xixiang') ctx.suspend().catch(() => {});
+      if (document.hidden || this.away || this.key === 'xixiang' || this.voice || this.voiceRequest) ctx.suspend().catch(() => {});
       else this.sleepTimer = setTimeout(() => {
         if (!this.disposed && this.paused) ctx.suspend().catch(() => {});
       }, 55);
     } else if (this.enabled) {
-      if (ctx.state !== 'running') ctx.resume().then(() => this.startPlayback(), () => {});
-      else this.startPlayback();
+      // Resume even if a rapid double press lands while suspend() is pending.
+      ctx.resume().then(() => this.startPlayback(), () => {});
     }
   }
 
   dispose() {
+    this.clearVoice();
     this.stopZheng();
     this.disposed = true;
     clearTimeout(this.sleepTimer);

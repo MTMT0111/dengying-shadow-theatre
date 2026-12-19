@@ -1,0 +1,188 @@
+#stage {
+  --width:min(100vw,177.777778vh);
+  --height:min(100vh,56.25vw);
+  --side:calc((100vw - var(--width))/2);
+  --edge:calc((100vh - var(--height))/2);
+  --brass:#efc470;
+  --cream:#ffebb7;
+  --ink:#102b2a;
+  --kai:"Theatre Kai",KaiTi,STKaiti,serif;
+  background:#0e1415;
+}
+@media(prefers-reduced-motion:no-preference){
+  #stage[data-mode="play"]::after{
+    content:"";position:absolute;inset:0;margin:auto;width:var(--width);height:var(--height);pointer-events:none;
+    background:radial-gradient(ellipse,#ffda81,transparent 72%);
+    animation:light-up .45s ease-out both;
+  }
+  @keyframes light-up{from{opacity:.42}to{opacity:0}}
+}
+#loading{background:radial-gradient(circle,#77421aab,#08191cef 65%);gap:15px;backdrop-filter:blur(4px)}
+#loadInk{width:95px;height:95px;border-radius:50%;background-color:#ffd994;box-shadow:0 0 30px #ffb84177,inset 0 0 14px #dc8829}
+#stage[data-scene="map"] #loadInk{background:url("./assets/art/map-title.webp") center/88% auto no-repeat #ffdf9a!important}
+#loadBar{width:110px;height:3px;color:var(--brass)}
+#loadBar::-webkit-progress-value{background:var(--brass)}
+.retry-options button{padding:.4em 1em;border:1px solid var(--brass);background:var(--ink);color:var(--cream);font:20px var(--kai);cursor:pointer}
+#stage[data-scene] .stage-actions,#themePlaque{
+  top:calc(var(--edge) + max(env(safe-area-inset-top),min(3.6vh,2.03vw),7px));
+  gap:clamp(4px,.8vmin,9px);align-items:center;
+}
+#stage[data-scene] .stage-actions{right:calc(var(--side) + max(env(safe-area-inset-right),min(2.25vw,4vh),8px))}
+#stageActions button{
+  display:grid;place-items:center;
+  width:clamp(35px,5.1vmin,47px);height:clamp(35px,5.1vmin,47px);min-width:0;min-height:0;
+  color:var(--cream);background:linear-gradient(145deg,#173f39f5,#081f20f5);
+  border-radius:50%;border:1px solid var(--brass);
+  box-shadow:inset 0 0 0 3px #102926,inset 0 0 0 4px #a6844c,0 2px 8px #210c09bb;
+  padding:0;font:600 clamp(13px,1.9vmin,17px)/1 Georgia,var(--kai);
+}
+#stageActions button:hover,#stageActions button:focus-visible,#mute[aria-pressed="true"]{
+  background:linear-gradient(#b9471c,#742415);
+  box-shadow:inset 0 0 0 3px #762317,inset 0 0 0 4px #cfa15b,0 2px 10px #2b0a04;
+}
+#stageActions button:focus-visible{outline:2px solid #fff2b7}
+.stage-actions svg{width:51%;height:51%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#mute[aria-pressed=false] .silent,#mute[aria-pressed=true] .ring{display:none}
+#themePlaque{
+  left:calc(var(--side) + max(env(safe-area-inset-left),min(2.25vw,4vh),8px));
+  color:var(--cream);border:1px solid #cda45c;box-shadow:0 3px 8px #220e04aa,inset 0 0 0 3px #112623,inset 0 0 0 4px #a7844f;
+  background:#112926f5;padding:5px 10px 5px 5px;font-size:clamp(16px,2.15vmin,21px);
+}
+#themePlaque .theme-seal{
+  width:clamp(26px,3.8vmin,36px);font-size:clamp(19px,2.8vmin,27px);border:1px solid #ffc875;
+  box-shadow:inset 0 0 0 2px #992515,inset 0 0 0 3px #dba467;
+}
+#sealCount{padding:0 3px}
+.lang-en #sealCount{font:16px Georgia,serif}
+#mapActions{
+  bottom:calc(var(--edge) + max(env(safe-area-inset-bottom),min(4.6vh,2.6vw),9px));
+  font:clamp(18px,2.65vmin,26px)/1.15 var(--kai);
+}
+
+.lang-en #mapIntro{letter-spacing:0}
+#mapActions .map-buttons{padding:0;border:0;background:none;gap:clamp(6px,1.4vmin,16px);flex-wrap:nowrap}
+#mapActions button{position:relative;isolation:isolate}
+#mapActions button:hover,#mapActions button:focus-visible{filter:brightness(1.24)}
+#mapActions button:active,#stageActions button:active{transform:translateY(2px)}
+.lang-en #mapActions button{font:clamp(15px,2.15vmin,21px)/1.2 Georgia,serif;letter-spacing:0}
+#touchObjective{
+  top:calc(var(--edge) + max(env(safe-area-inset-top),min(3.6vh,2.03vw),7px));
+  left:50%;transform:translateX(-50%);text-align:center;max-width:calc(var(--width) * .58);
+  padding:.35em 1.65em;min-height:2em;width:max-content;color:var(--cream);
+  font:clamp(15px,2.5vmin,24px)/1.3 var(--kai);
+  border:0;border-block:1px solid var(--brass);box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 4px #a67e45;
+  background:linear-gradient(90deg,#0a2325,#213c31 50%,#0a2325);
+  clip-path:polygon(0 50%,.7em 0,calc(100% - .7em) 0,100% 50%,calc(100% - .7em) 100%,.7em 100%);
+}
+.lang-en #touchObjective{font:clamp(14px,2.15vmin,20px)/1.35 Georgia,serif}
+.mobile-panel[data-kind="rhythm"] button{
+  border-radius:50%;min-width:clamp(40px,6vw,54px);min-height:clamp(40px,6vw,54px);
+  color:var(--cream);background:#0e2927ea;border:1px solid #f2c07d;
+  box-shadow:inset 0 0 0 3px #0d211d,inset 0 0 0 4px #af864e,0 1px 5px #0a1517a1;
+}
+.mobile-panel[data-kind="rhythm"] button:active{background:#8a2817}
+.mobile-panel[data-kind="rhythm"] button{border-radius:5px}
+@media(max-height:540px),(max-width:820px){
+  #stage[data-scene] .stage-actions,#themePlaque{top:calc(var(--edge) + max(5px,env(safe-area-inset-top)))}
+  #stageActions button{width:34px;height:34px}
+  #mapIntro{font-size:13px}
+  #mapActions{font-size:17px}
+  #mapActions button{min-height:38px}
+  #touchObjective{top:calc(var(--edge) + max(6px,env(safe-area-inset-top)));max-width:calc(var(--width) - 178px);left:calc(var(--side) + 10px);transform:none}
+}
+@media(orientation:portrait) and (pointer:coarse){
+  #stage{--width:100vw;--height:100vh}
+  #stageActions button{width:44px;height:44px}
+  #stage[data-scene] .stage-actions,#themePlaque{top:max(10px,env(safe-area-inset-top))}
+  #stage[data-scene] .stage-actions{right:max(8px,env(safe-area-inset-right))}
+  #themePlaque{left:max(8px,env(safe-area-inset-left));font-size:16px}
+  #themePlaque .theme-seal{width:28px}
+  .lang-en #sealCount{font-size:13px}
+  #touchObjective{top:calc(max(10px,env(safe-area-inset-top)) + 54px);left:50%;transform:translateX(-50%);max-width:94%;font-size:18px}
+  .lang-en #touchObjective{font-size:16px}
+  #mapActions{bottom:max(24px,env(safe-area-inset-bottom))}
+  #mapActions button{min-height:44px;font-size:18px;padding:.45em .89em}
+  #mapActions button::before,#mapActions button::after{display:none}
+  #mapIntro{font-size:16px;padding-inline:12px}
+  .lang-en #mapActions button{font-size:16px}
+  .lang-en #mapActions .map-buttons{flex-wrap:wrap}
+  .lang-en #startFirst{flex-basis:100%}
+}
+@media (max-width:365px){
+  #stageActions button{width:37px;height:37px}
+  #mapActions button{padding-inline:.55em;font-size:16px}
+  #mapIntro{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .theme-plaque,#stage[data-mode="map"] .theme-plaque{transition:none}
+}
+
+#themePlaque{pointer-events:auto}
+#themePlaque:hover .theme-copy{
+  position:absolute;clip-path:none;width:max-content;height:auto;left:0;top:calc(100% + 8px);
+  background:#112926f5;padding:10px 14px;max-width:min(340px,90vw);
+}
+@media(orientation:landscape) and (pointer:coarse){
+  #mapIntro{display:none}
+  #mapActions{bottom:calc(var(--edge) + max(6px,env(safe-area-inset-bottom)))}
+  #stageActions button{width:44px;height:44px}
+  #touchObjective{max-width:calc(var(--width) - 230px)}
+}
+@media(orientation:landscape) and (max-height:360px){
+  #stageActions button{width:38px;height:38px}
+  #mapActions button{font-size:15px;min-height:34px}
+  .lang-en #mapActions button{font-size:13px}
+}
+
+
+#stage.viewing :is(#themePlaque,#stageActions,#mapActions){display:none}
+#stage.viewing #screen{outline:none;cursor:zoom-out}
+#stage[data-mode="map"] #themePlaque{
+  border:0;padding:0 12px 0 0;gap:5px;
+  background:linear-gradient(92deg,#ffedcded,#ffedcdd9 78%,#ffedcd00);
+  color:#492714;box-shadow:none;font-weight:bold;
+}
+#stage[data-mode="map"] .theme-seal{color:#fff1ce;text-shadow:none}
+#stage[data-mode="map"] .theme-copy{text-shadow:none}
+#stage[data-mode="map"] #stageActions{gap:clamp(4px,.8vmin,9px)}
+#stage[data-mode="map"] #stageActions button,
+#stage[data-mode="map"] #mapActions button:not(#startFirst){
+  border-radius:50%;border:1px solid #71381ab8;color:#552e1b;text-shadow:none;
+  background:radial-gradient(circle at 42% 38%,#fff4d7fa,#f5ddabea 74%,#c18948e8);
+  box-shadow:inset 0 0 0 2px #ffe9b9,inset 0 0 0 3px #a3673766,0 2px 5px #4a1c1338;
+}
+#stage[data-mode="map"] #stageActions button svg{width:56%;height:56%;stroke-width:1.65}
+#stage[data-mode="map"] #mapActions .map-buttons{gap:clamp(8px,1.28vmin,14px)}
+#stage[data-mode="map"] #mapActions button::before,
+#stage[data-mode="map"] #mapActions button::after{display:none}
+#stage[data-mode="map"] #mapActions button:not(#startFirst){
+  width:clamp(45px,6vmin,59px);height:clamp(45px,6vmin,59px);
+  min-width:0;min-height:0;padding:0;display:grid;place-items:center;
+}
+#mapActions button:not(#startFirst) svg{
+  width:65%;height:65%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;
+}
+#stage[data-mode="map"] #mapActions #startFirst{
+  background:transparent;color:#fff2cb;box-shadow:none;border:none;
+  padding:0;min-height:0;display:grid;place-items:center;
+  width:clamp(125px,18.4vmin,186px);aspect-ratio:176/66;
+  filter:drop-shadow(0 3px 4px #45140777);
+  font:600 clamp(19px,2.75vmin,28px)/1 STKaiti,KaiTi,var(--kai);
+  letter-spacing:.15em;text-indent:.15em;text-shadow:0 1px 2px #480b0a;
+}
+#mapActions #startFirst svg{position:absolute;z-index:-1;width:100%;height:100%}
+body.lang-en #stage[data-mode="map"] #mapActions #startFirst{flex-basis:auto;letter-spacing:0;text-indent:0;font:600 clamp(17px,2.4vmin,25px)/1 Georgia,serif}
+#stage[data-mode="map"] #stageActions button:is(:hover,:focus-visible),
+#stage[data-mode="map"] #stageActions #mute[aria-pressed=true],
+#stage[data-mode="map"] #mapActions button:not(#startFirst):is(:hover,:focus-visible,[aria-pressed=true]){
+  color:#fff2c5;background:linear-gradient(170deg,#b94122,#862413);box-shadow:inset 0 0 0 2px #f2ce85,inset 0 0 0 3px #8e3521;
+}
+@media(prefers-reduced-motion:no-preference){
+  #stage[data-mode="map"] #mapActions button{transition:transform .18s ease-out,filter .18s}
+  #stage[data-mode="map"] #mapActions button:is(:hover,:focus-visible){transform:translateY(-3px)}
+  #stage[data-mode="map"] #mapActions button:active{transform:translateY(1px)}
+}
+@media(orientation:portrait) and (pointer:coarse){
+  #stage[data-mode=map] #stageActions button{width:clamp(34px,10.5vw,44px);height:clamp(34px,10.5vw,44px)}
+}
+@media(max-width:350px){#stage[data-mode=map] #themePlaque{padding-right:3px}}

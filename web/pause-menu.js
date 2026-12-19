@@ -1,15 +1,18 @@
+import {isEn,setText} from './lang.js';
+
 /** The host pauses time and sound before opening this keyboard-accessible paper menu. */
-export function createPauseMenu({root,names,completed,checkpoint,resume,leave,enter,restart,settings}) {
+export function createPauseMenu({root,names,completed,checkpoint,resume,leave,enter,preview,restart,settings,mobileTools,backstage,showScroll}) {
   const title=root.querySelector('h2'), note=root.querySelector('p'), actions=root.querySelector('.pause-actions');
   let scene='map',view='main',pending=null,origin='main',direct=false;
   function button(label,action,{quiet=false,disabled=false}={}){
     const b=document.createElement('button');
-    b.type='button';b.textContent=label;b.disabled=disabled;
+    b.type='button';if(label)setText(b,label);b.disabled=disabled;
     if(quiet)b.className='quiet';
     b.addEventListener('click',action);actions.append(b);return b;
   }
   function prepare(next,heading,message=''){
-    view=next;title.textContent=heading;note.textContent=message;note.hidden=!message;
+    view=next;root.dataset.view=next;root.querySelector('.pause-paper').scrollTop=0;
+    setText(title,heading);setText(note,message);note.hidden=!message;
     actions.replaceChildren();actions.classList.toggle('scene-list',next==='switch');
   }
   function focusFirst(){actions.querySelector('button:not(:disabled)')?.focus({preventScroll:true});}
@@ -18,23 +21,61 @@ export function createPauseMenu({root,names,completed,checkpoint,resume,leave,en
     button('继续此刻',resume);
     button('换一折',chooseScene);
     if(scene!=='map'){
+      if(backstage)button('幕后操偶',backstage).id='stageStudio';
       button('重演本折',()=>confirm('restart'));
       button('回到戏图',()=>confirm('map'),{quiet:true});
     }
+    if(showScroll&&completed.size===Object.keys(names).length)button('七折同台',showScroll).id='seeScroll';
+    if(scene==='map')button('旧戏匣',archive,{quiet:true}).id='archive';
     const audio=button('声音设置',settings,{quiet:true});
     audio.setAttribute('aria-haspopup','dialog');
     audio.setAttribute('aria-controls','audioDialog');
+    for(const [i,tool] of (mobileTools?.()??[]).entries()){
+      const b=button('',()=>{
+        tool.perform();main();
+        actions.querySelectorAll('.extra-tool')[i]?.focus({preventScroll:true});
+      });
+      b.className='extra-tool';b.dataset.noI18n='';b.textContent=tool.label;
+    }
     focusFirst();
+  }
+  function archive(){
+    prepare('archive','旧戏匣');
+    for(const [key,name] of [['liangzhu','梁祝 · 书院对诗'],['wjiapo','武家坡 · 解红线']]){
+      const b=button(name,()=>enter(key,{classic:true}));b.dataset.classic=key;
+      if(checkpoint(key,true)){
+        const mark=document.createElement('small');setText(mark,'可续演');b.append(mark);
+      }
+    }
+    button('返回',main,{quiet:true});focusFirst();
   }
   function chooseScene(){
     pending=null;prepare('switch','选一折','已点亮 '+completed.size+'/'+Object.keys(names).length);
     for(const [key,name] of Object.entries(names)){
-      const b=button(name,()=>direct?enter(key):confirm(key),{disabled:key===scene});
-      const marks=[completed.has(key)?'已通关':'',checkpoint(key)?'可续演':''].filter(Boolean);
-      if(marks.length){
-        const mark=document.createElement('small');mark.textContent=marks.join(' · ');b.append(mark);
+      const b=button('',()=>direct?enter(key):confirm(key),{disabled:key===scene});
+      b.className='play-ticket';b.dataset.play=key;
+      const art=document.createElement('img');
+      const file=key==='jiehuodu'?'jiehuodu-lantern-1':key+'-bg-1';
+      art.src=new URL('./assets/art/'+file+'.webp',import.meta.url).href;
+      art.alt='';art.decoding='async';art.draggable=false;
+      const caption=document.createElement('span');
+      caption.className='ticket-caption';
+      const nameplate=document.createElement('span');
+      setText(nameplate,name);caption.append(nameplate);
+      const marks=[key===scene?'当前戏目':'',completed.has(key)?'已通关':'',checkpoint(key)?'可续演':''];
+      for(const mark of marks.filter(Boolean)){
+        const seal=document.createElement('small');setText(seal,mark);caption.append(seal);
       }
-      if(key===scene)b.setAttribute('aria-label',name+'，当前戏目');
+      b.append(art,caption);
+      const solo={liangzhu:'并蝶',wjiapo:'合袖',baishe:'护行'}[key];
+      if(direct&&solo&&preview){
+        const slot=document.createElement('div');
+        slot.className='ticket-slot';
+        const play=button(solo,()=>preview(key));
+        play.dataset.preview=key;
+        play.title=isEn()?'Try this scene':'单独试玩过场';
+        actions.append(slot);slot.append(b,play);
+      }
     }
     button('返回',direct?resume:main,{quiet:true});focusFirst();
   }

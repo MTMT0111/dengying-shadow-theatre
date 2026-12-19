@@ -1,0 +1,212 @@
+/* Gilt thread, green silk and narrow red borders carry through the playbill,
+   interval and curtain call. The stage paintings supply the ticket artwork. */
+#rest, #curtainCall {
+  --bill-ivory:#f6e9c5;
+  --bill-gold:#ddb875;
+  justify-content:center;
+  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at center,#1e302bc9,#091815ed);
+}
+@media (min-width:960px) and (min-height:550px) {
+  #rest::before,#rest::after,#curtainCall::before,#curtainCall::after {
+    content:"";position:absolute;inset:0 auto 0 0;pointer-events:none;
+    width:clamp(54px,9vw,168px);
+    clip-path:polygon(0 0,100% 0,92% 8%,77% 19%,56% 29%,37% 35%,34% 37%,36% 39%,32% 48%,26% 70%,30% 100%,0 100%);
+    background:
+      linear-gradient(178deg,transparent 35%,#b08b4e 35.2%,#f0c782 35.55%,#63482e 35.8%,transparent 36.2%),
+      repeating-linear-gradient(94deg,#301b1a 0%,#64352c 14%,#864434 24%,#482521 36%,#733b2f 48%);
+    opacity:.9;
+  }
+  #rest::after,#curtainCall::after {left:auto;right:0;transform:scaleX(-1)}
+}
+#rest .pause-paper, #curtainCall .curtain-paper, #audioDialog.audio-paper {
+  --bill-trim:repeating-linear-gradient(45deg,transparent 0 7px,#d5aa6999 7px 8px,transparent 8px 15px),
+              repeating-linear-gradient(-45deg,transparent 0 7px,#d5aa6973 7px 8px,transparent 8px 15px);
+  position:relative;
+  z-index:1;
+  isolation:isolate;
+  width:min(410px,100%);
+  max-height:calc(100dvh - 26px);
+  padding:clamp(25px,3.1vw,42px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  color:#f6e9c5;
+  color-scheme:dark;
+  border:1px solid #bc9b61;
+  border-radius:2px;
+  background:
+    radial-gradient(ellipse at 6% 5%,#58807432,transparent 47%),
+    repeating-linear-gradient(104deg,#a1b8a605 0 1px,transparent 1px 4px),
+    linear-gradient(115deg,#264a40,#193a32 43%,#18362e 85%,#254337);
+  box-shadow:inset 0 0 0 4px #294b3d,inset 0 0 0 5px #c9a96477,0 16px 58px #071711a8;
+  scrollbar-color:#ae8b55 #213e35;
+}
+#rest .pause-paper::before, #curtainCall .curtain-paper::before, #audioDialog.audio-paper::before {
+  content:"";position:absolute;z-index:-1;pointer-events:none;inset:5px 5px auto;height:14px;
+  background-image:var(--bill-trim),linear-gradient(90deg,#632b26,#963e32 44%,#602a26);
+  border-block-end:1px solid #d5ad6b;
+}
+#rest .pause-paper::after,#curtainCall .curtain-paper::after,#audioDialog.audio-paper::after {
+  content:"";position:absolute;pointer-events:none;inset:5px 16px auto;height:14px;
+  background:
+    radial-gradient(ellipse 3px 1.4px at 10px 7px,#e5c386 70%,transparent 95%) 0 0/32px 14px,
+    radial-gradient(ellipse 3px 1.4px at 22px 7px,#e5c386 70%,transparent 95%) 0 0/32px 14px,
+    radial-gradient(ellipse 1.4px 2.6px at 16px 3.5px,#e5c386 70%,transparent 95%) 0 0/32px 14px,
+    radial-gradient(ellipse 1.4px 2.6px at 16px 10.5px,#e5c386 70%,transparent 95%) 0 0/32px 14px;
+}
+#rest .pause-paper h2, #curtainCall .curtain-paper h2, #audioDialog.audio-paper h2 {
+  margin:2px 0 18px;
+  color:#f4d79a;
+  font-size:clamp(26px,2.9vw,38px);
+  line-height:1.24;font-weight:400;
+  letter-spacing:.08em;
+  text-wrap:balance;
+}
+body.lang-en :is(#rest,#curtainCall,#audioDialog) h2 {letter-spacing:0}
+#rest .pause-paper > p, #curtainCall .curtain-paper > p {
+  color:#e2cfa7;font-size:17px;line-height:1.48;margin:0 0 17px;
+}
+#rest .pause-actions {gap:9px}
+#rest .pause-actions button:not(.play-ticket), #curtainCall .curtain-buttons button, #audioDialog.audio-paper button {
+  min-height:46px;
+  border:1px solid #ab9261;
+  border-radius:1px;
+  padding:8px 14px;
+  font:inherit;font-size:19px;line-height:1.22;
+  color:#f2e3bf;
+  background:#23443a;
+  box-shadow:inset 0 0 0 2px #213d32;
+  cursor:pointer;
+}
+#rest[data-view="main"] .pause-actions button:first-child,
+#rest[data-view="confirm"] .pause-actions button:last-child,
+#curtainCall #nextPlay, #audioDialog.audio-paper button {
+  color:#fff0cc;
+  border-color:#ceaa6e;
+  background:linear-gradient(104deg,#814036,#8a4034 54%,#73342d);
+  box-shadow:inset 0 0 0 2px #813b31,inset 0 0 0 3px #cdab6966;
+}
+#rest .pause-actions button:not(.play-ticket):hover, #curtainCall button:hover, #audioDialog button:hover {filter:brightness(1.12)}
+#rest .pause-actions button:focus-visible, #curtainCall button:focus-visible, #audioDialog :is(button,input):focus-visible {
+  outline:3px solid #f4cf8c;outline-offset:3px;
+}
+#rest[data-view="switch"] .pause-paper {
+  width:min(1040px,100%);
+  padding:clamp(24px,3vw,39px) clamp(18px,3vw,38px) 24px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;
+  gap:0 14px;
+}
+#rest[data-view="switch"] h2 {margin:4px 0 18px}
+#rest[data-view="switch"] .pause-paper > p {text-align:end;margin:0;font-variant-numeric:tabular-nums}
+#rest .pause-actions.scene-list {
+  grid-column:1/-1;
+  display:grid;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  align-items:stretch;
+  gap:clamp(10px,1.2vw,16px);
+}
+#rest .scene-list .play-ticket {
+  position:relative;isolation:isolate;overflow:hidden;
+  display:grid;grid-template-rows:auto 1fr;grid-column:span 2;
+  align-content:start;min-width:0;padding:0;text-align:start;
+  border:1px solid #c8a46a;border-radius:2px;
+  color:#293f34;
+  background:linear-gradient(103deg,#e5d2aa,#f9edce 55%,#eedabb);
+  box-shadow:0 2px 7px #0b1d1796;
+}
+#rest .play-ticket img {
+  display:block;width:100%;height:auto;aspect-ratio:1.9;
+  object-fit:cover;object-position:50% 51%;border-bottom:2px solid #b2915c;
+}
+#rest .scene-list .play-ticket::after {
+  content:"";pointer-events:none;position:absolute;inset:4px;
+  border:1px solid #fce7b880;
+  background:
+    linear-gradient(#e8c77f,#e8c77f) left top / 18px 2px no-repeat,
+    linear-gradient(#e8c77f,#e8c77f) left top / 2px 14px no-repeat,
+    linear-gradient(#e8c77f,#e8c77f) right top / 18px 2px no-repeat,
+    linear-gradient(#e8c77f,#e8c77f) right top / 2px 14px no-repeat;
+}
+#rest .ticket-caption {
+  display:flex;align-content:center;align-items:center;gap:4px 6px;
+  flex-wrap:wrap;min-width:0;min-height:51px;padding:9px 12px;
+  background-image:repeating-linear-gradient(95deg,#85633608 0 1px,transparent 1px 4px);
+}
+#rest .ticket-caption > span {
+  margin-inline-end:auto;
+  font-size:clamp(20px,1.9vw,27px);
+  line-height:1.2;letter-spacing:.04em;
+}
+body.lang-en #rest .ticket-caption > span {font-size:clamp(16px,1.5vw,22px);letter-spacing:0}
+#rest .ticket-caption small {
+  display:inline-block;color:#7b352c;font-size:13px;line-height:1.24;
+  padding:2px 4px;border:1px solid #ac7661;border-radius:1px;
+}
+#rest .play-ticket:disabled {opacity:.77;filter:saturate(.7)}
+#rest .play-ticket:hover:not(:disabled),#rest .play-ticket:focus-visible {
+  border-color:#f7d99a;
+  box-shadow:inset 0 -3px 0 #ab513d,0 4px 12px #071913b0;
+}
+#rest .play-ticket:hover:not(:disabled) .ticket-caption, #rest .play-ticket:focus-visible .ticket-caption {color:#853a2f}
+#rest .play-ticket:nth-child(5) {grid-column:2/span 2}
+#rest .scene-list .quiet:last-child {grid-column:1/-1;justify-self:center;min-width:126px}
+#curtainCall .curtain-paper {width:min(490px,calc(100vw - 32px));text-align:center}
+#curtainCall .curtain-paper h2 {margin:14px 0 13px}
+#curtainCall #curtainTitle:focus {outline:none}
+#curtainCall .curtain-paper > p {margin-bottom:23px}
+#curtainCall .curtain-buttons {gap:10px}
+#audioDialog.audio-paper {position:fixed;inset:0;width:min(435px,calc(100% - 24px));margin:auto}
+#audioDialog.audio-paper::backdrop {background:#0d211be3}
+#audioDialog .audio-channel {border-top:1px solid #a88c557d;padding:9px 0;color:#f3e4c2;font-size:18px}
+#audioDialog .audio-channel input {accent-color:#e7ba72}
+#audioDialog form {margin-top:18px}
+#audioDialog.audio-paper button {min-width:100px}
+@media (max-width:640px) and (orientation:portrait) {
+  #rest[data-view="switch"] .pause-paper {padding:24px 15px 16px}
+  #rest[data-view="switch"] h2 {font-size:26px;margin-bottom:12px}
+  #rest[data-view="switch"] .pause-paper > p {font-size:15px}
+  #rest .pause-actions.scene-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #rest .scene-list .play-ticket,#rest .play-ticket:nth-child(5) {grid-column:auto}
+  #rest .scene-list .quiet:last-child {grid-column:auto;justify-self:stretch;align-self:center;min-width:0;margin:0 8px}
+  #rest .play-ticket img {aspect-ratio:2.4}
+  #rest .ticket-caption {min-height:43px;padding:6px 9px}
+  #rest .ticket-caption small {font-size:12px}
+}
+@media (max-height:540px) and (orientation:landscape) {
+  #rest,#curtainCall {padding:6px 12px}
+  #rest .pause-paper,#curtainCall .curtain-paper,#audioDialog.audio-paper {max-height:calc(100dvh - 12px);padding:21px 21px 14px}
+  #rest[data-view="switch"] .pause-paper {width:min(850px,100%);padding:20px 18px 10px}
+  #rest[data-view="switch"] h2 {font-size:24px;margin:1px 0 7px}
+  #rest .pause-actions.scene-list {gap:6px 8px}
+  #rest .play-ticket img {height:clamp(42px,13dvh,74px)}
+  #rest .ticket-caption {min-height:33px;padding:4px 8px}
+  #rest .ticket-caption > span {font-size:18px}
+  #rest .ticket-caption small {font-size:11px;padding:1px 3px}
+  #rest .pause-actions button:not(.play-ticket) {min-height:44px;padding:5px 10px}
+  #rest .pause-paper h2,#audioDialog.audio-paper h2 {margin-bottom:7px;font-size:25px}
+  #rest .pause-actions {gap:5px}
+  #audioDialog .audio-channel {padding:3px 0}
+}
+
+/* Independent controls so the sampler never replaces the full play. */
+#rest .ticket-slot{position:relative;display:grid;grid-column:span 2;min-width:0}
+#rest .ticket-slot .play-ticket{grid-column:1;width:100%;height:100%}
+#rest .ticket-slot:nth-child(5){grid-column:2/span 2}
+#rest .scene-list .ticket-slot button[data-preview]{
+  position:absolute;top:7px;right:7px;
+  min-height:36px;padding:3px 11px 3px 8px;border:1px solid #edca83;
+  background:#932d20f5;color:#ffefc9;
+  box-shadow:inset 0 0 0 2px #892119,inset 0 0 0 3px #d89c59,0 2px 4px #48140970;
+  font:600 clamp(15px,1.18vw,19px)/1.1 var(--kai);
+}
+#rest button[data-preview]::before{
+  content:"";display:inline-block;border:5px solid transparent;
+  border-left:7px solid currentColor;margin:0 2px 0 5px;
+}
+@media(max-width:640px) and (orientation:portrait){
+  #rest .ticket-slot,#rest .ticket-slot:nth-child(5){grid-column:auto}
+  #rest .scene-list .ticket-slot button[data-preview]{top:4px;right:4px;min-height:35px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #rest .scene-list .ticket-slot button[data-preview]{top:3px;right:3px;min-height:32px}
+}

@@ -1,10 +1,17 @@
+import {rainMemory,silkUmbrella} from './bridge-rain.js';
+import {sceneLight} from './story-light.js';
+import {StoryGarden} from './story-garden.js';
+import { StoryInterlude, atInterlude } from './story-interlude.js';
 import { Stage, actionKeys, vertical, horizontal } from './theatre-base.js';
-import { pt, oval, clamp, toward, book, line, curve, leaf, path } from './theatre-ink.js';
+import { pt, oval, clamp, toward, book, line, curve, leaf, path, light } from './theatre-ink.js';
 import { libretti, poems, stations } from './story-libretto.js';
 import { drawDialogue, drawVerse, drawPaired, drawTask, cueAt, prop, goldenVeil, monk, pairedWings } from './story-paint.js';
 import {L,isEn} from './lang.js';
+import { forearm, reachPose, gap, tween, desk, heldItem, contact } from './story-gesture.js';
 
 const floorLines = { liangzhu: [710, 716, 696], wjiapo: [727, 720, 684], baishe: [729, 701, 730] };
+const noWalkKeys = new Set();
+const touch = matchMedia('(pointer: coarse)');
 const places = {
   liangzhu: [
     [381, 790],
@@ -17,7 +24,7 @@ const places = {
     [397, 930]
   ],
   baishe: [
-    [390, 724],
+    [390, 575],
     [379, 1060],
     [365, 1040]
   ]
@@ -357,6 +364,7 @@ export class Story extends Stage {
     this.begin(Boolean(checkpoint));
   }
   begin(resuming = false) {
+    this.interlude = null;
     this.flags ??= {};
     this.log ??= [];
     this.poetry ??= [];
@@ -368,8 +376,15 @@ export class Story extends Stage {
     this.wrongChoices ??= new Set();
     this.hoverIndex = -1;
     [this.playerX, this.mateX] = places[this.id][this.act];
+    this.garden = new StoryGarden(this.id, this.act, this.playerX);
     this.mateStride = 0;
     this.mateSpeed = 0;
+    this.mateDepth = -8;
+    this.mateFace = -1;
+    this.rodWeight = 0;
+    this.rod = null;
+    this.rodAim = null;
+    this.handoff = null;
     this.depth = 0;
     this.face = 1;
     this.stride = 0;
@@ -418,11 +433,33 @@ export class Story extends Stage {
   get barrier() {
     return this.node?.kind === 'barrier';
   }
+  previewInterlude() {
+    this.act = this.id === 'liangzhu' ? 2 : 1;
+    this.api.act?.(this.act);
+    this.begin(true);
+    this.cueInterlude(null);
+  }
+  cueInterlude(destination) {
+    this.mode = 'interlude';
+    this.interlude = new StoryInterlude(this.id, destination, cue => this.sound(cue));
+    this.phaseTo(this.beat++, 'interlude', '');
+    this.boxes = [];
+    this.walkSpeed = 0;
+    this.note('');
+  }
   goto(id) {
+    this.tapPending = false;
+    this.garden.release(this.time);
+    if (this.mode === 'dialogue' && atInterlude(this.id, this.act, this.nodeId, id)) {
+      this.cueInterlude(id);
+      return;
+    }
     this.logOffset = 0;
     this.goal = null;
     this.boxes = [];
     this.suspended = false;
+    this.rod = null;
+    this.handoff = null;
     this.questDone = false;
     if (id === '@end') {
       this.mode = 'curtain';
@@ -456,6 +493,16 @@ export class Story extends Stage {
     if (this.quest) {
       this.mode = 'explore';
       this.anchor = { ...this.quest, approachSide: this.playerX <= this.quest.x ? -1 : 1 };
+      const a = this.anchor;
+      // Keep the supporting figure clear of the object and of the player's
+      // stopping mark, even if they share the same side of a prop.
+      this.mateStand = this.mateX;
+      if (!a.escort && a.prop !== 'mate' &&
+          (Math.abs(this.mateX - a.x) < 148 || Math.abs(this.mateX - this.markX) < 179)) {
+        this.mateStand = this.mateX < this.markX
+          ? Math.min(a.x - 158, this.markX - 198)
+          : Math.max(a.x + 158, this.markX + 198);
+      }
       if (this.quest.prop === 'monk') this.monkX = this.quest.x;
       this.note(this.quest.objective);
       this.focusTarget();
@@ -483,9 +530,9 @@ export class Story extends Stage {
     this.focus = pt(this.anchor.x, this.lane - (itemHeight[this.anchor.prop] ?? 81));
   }
   get markX() {
-    if (this.anchor.prop === 'mate' || this.anchor.prop === 'monk')
-      return this.anchor.x + (this.anchor.approachSide || -1) * 140;
-    return this.anchor.x;
+    const a = this.anchor;
+    if (a.prop === 'light') return a.x;
+    return a.x + (a.approachSide || -1) * (a.prop === 'mate' ? 222 : a.prop === 'monk' ? 194 : 150);
   }
   get inReach() {
     return Math.abs(this.playerX - this.markX) < 84;
@@ -507,13 +554,8 @@ export class Story extends Stage {
     if (index === 1) {
       s.picked = index;
       this.actions.push('灯下认夫');
-      this.inventory.delete('旧袖');
       this.sound(this.act === 2 ? 'finish' : 'qin1');
       this.goto('own');
-      if (this.mode === 'explore') {
-        this.mode = 'dialogue';
-        this.open();
-      }
       return;
     }
     s.wrong.add(index);
@@ -618,19 +660,23 @@ export class Story extends Stage {
     c.restore();
   }
   interact() {
+    this.tapPending = false;
     if (!this.canAct) {
       if (this.inReach) this.notice('等同伴走到身边');
       return;
     }
+    this.garden.release(this.time);
     this.walkSpeed = 0;
     this.goal = null;
+    this.rod = null;
+    this.heading(this.anchor.x);
     this.flashHand = 0.9;
     if (this.barrier) {
       if (this.cool > 0) return;
       if (this.gateOpen < 0.46) {
         this.barrierMisses++;
         this.cool = 0.25;
-        this.notice('钵光尚亮，等金线收短');
+        this.notice(touch.matches ? (isEn() ? 'Wait for the gap' : '等光收') : '钵光尚亮，等金线收短');
         this.sound('wood');
         return;
       }
@@ -647,6 +693,9 @@ export class Story extends Stage {
         throw new Error('缺少戏中物件 ' + this.quest.give);
       if (this.quest.give) this.inventory.delete(this.quest.give);
       if (this.quest.take) this.inventory.add(this.quest.take);
+      if (this.quest.give || this.quest.take) {
+        this.handoff = { at: this.time, give: this.quest.give, take: this.quest.take };
+      }
       this.actions.push(this.quest.verb);
       this.questDone = true;
       this.sound(this.quest.take ? 'light' : 'wood');
@@ -675,13 +724,13 @@ export class Story extends Stage {
         who: '祝英台',
         source: v.source,
         quote: v.first + '，',
-        text: this.verseState === 'retry' ? v.hint : '梁兄，请续下句。',
+        text: '梁兄，请续下句。',
         options: v.options
       };
     }
     return {
       who: n.who,
-      text: read(n.text, this.flags),
+      text: (this.id==='baishe' && this.nodeId==='clear' && rainMemory(this.actions)) || read(n.text, this.flags),
       vertical: false,
       options: n.options?.map((o) => o.label) || ['继续']
     };
@@ -694,17 +743,19 @@ export class Story extends Stage {
     this.choice = 0;
     this.flashHand = 0.78;
     const src = this.script();
-    this.lines = passages(src.text, src.vertical ? 14 : 26);
+    this.lines = this.node.kind === 'verse' ? [src.text] : passages(src.text, src.vertical ? 14 : 26);
     this.source = src;
     this.resetInk();
     if (this.node.effect === 'butterflies' && this.wingTime === null) this.wingTime = this.time;
   }
   resetInk() {
-    this.ink = 0;
+    this.ink = isEn() || touch.matches || this.node.kind === 'verse' ? textLength(this.card()) : 0;
     this.note(this.card().text);
   }
   card() {
     if (this.logOffset) return this.log[this.log.length - this.logOffset];
+    // English speeches fit on one card. Their Chinese typesetting can span pages.
+    if (isEn()) return this.source;
     const final = this.page === this.lines.length - 1;
     return {
       who: this.source.who,
@@ -720,20 +771,20 @@ export class Story extends Stage {
     this.log.push({ ...entry, options: [] });
   }
   ready() {
-    return this.ink >= textLength(this.card());
+    return isEn() || this.node.kind === 'verse' || this.ink >= textLength(this.card());
   }
   next(index) {
     if (this.mode !== 'dialogue') return;
-    if (this.node?.kind === 'verse' && this.verseState !== 'paired' && this.wrongChoices?.has(index)) return;
     if (this.logOffset) {
       this.logOffset = 0;
       return;
     }
+    if (this.node.kind === 'verse' && this.verseState !== 'paired' && this.wrongChoices.has(index)) return;
     if (!this.ready()) {
       this.ink = textLength(this.card());
       return;
     }
-    if (this.page < this.lines.length - 1) {
+    if (!isEn() && this.page < this.lines.length - 1) {
       this.archive();
       this.page++;
       this.resetInk();
@@ -748,7 +799,6 @@ export class Story extends Stage {
         return;
       }
       if (!Number.isInteger(index) || index < 0 || index >= v.options.length) return;
-      this.archive();
       if (v.options[index] !== v.last) {
         this.mistakes++;
         this.wrongChoices.add(index);
@@ -757,7 +807,9 @@ export class Story extends Stage {
         while (this.wrongChoices.has(next) && next !== index) next = (next + 1) % v.options.length;
         this.choice = next;
         this.sound('wood');
+        return;
       } else {
+        this.archive();
         this.verseState = 'paired';
         this.poetry.push(n.index);
         this.sound('qin' + (n.index % 4));
@@ -793,19 +845,36 @@ export class Story extends Stage {
   mobilePanel() {
     if (this.mode !== 'dialogue' || this.transition || this.done) return null;
     const { who, text, quote, source, options } = this.card();
+    const selectingVerse = this.node.kind === 'verse' && !this.logOffset && this.verseState !== 'paired';
+    const paired = this.node.kind === 'verse' && !this.logOffset && this.verseState === 'paired';
     const buttons = this.logOffset
       ? [{ id: 'resume', label: '回到当前' }]
       : options.length > 1
-        ? options.map((label, index) => ({ id: 'option:' + index, label }))
+        ? options.map((label, index) => ({ id: 'option:' + index, label, disabled: selectingVerse && this.wrongChoices.has(index) }))
         : [{ id: 'next', label: options[0] ?? '继续' }];
+    if (selectingVerse) buttons.push({ id: 'reading', label: this.readingExpanded ? (isEn() ? 'Close notes' : '收译') : (isEn() ? 'Read notes' : '译') });
     if (this.log.length > this.logOffset) buttons.push({ id: 'previous', label: '上句' });
     if (!this.logOffset) buttons.push({ id: 'leave', label: '暂离' });
-    return { kind: 'dialogue', speaker: who, text, quote, source, buttons };
+    return {
+      kind: selectingVerse ? 'verse' : paired ? 'paired' : 'dialogue',
+      speaker: who, text: selectingVerse ? '' : text, quote, source,
+      reading: (selectingVerse && this.readingExpanded) || (paired && isEn()),
+      hint: selectingVerse && this.wrongChoices.size ? poems[this.node.index].hint : '',
+      buttons
+    };
+  }
+  get readingExpanded() {
+    return this.readingLanguage === isEn() ? this.readingOpen : isEn();
+  }
+  toggleReading() {
+    this.readingOpen = !this.readingExpanded;
+    this.readingLanguage = isEn();
   }
   mobileAction(id) {
-    if (!this.mobilePanel()?.buttons.some((button) => button.id === id)) return;
+    if (!this.mobilePanel()?.buttons.some((button) => button.id === id && !button.disabled)) return;
     this.inputStyle = 'pointer';
-    if (id === 'previous') this.previous();
+    if (id === 'reading') this.toggleReading();
+    else if (id === 'previous') this.previous();
     else if (id === 'resume') this.logOffset = 0;
     else if (id === 'leave') this.leave();
     else {
@@ -813,8 +882,130 @@ export class Story extends Stage {
       this.next(id === 'next' ? 0 : Number(id.slice('option:'.length)));
     }
   }
+  get mateH() {
+    return this.id === 'baishe' ? 330 : 319;
+  }
+  get heroH() {
+    return this.id === 'baishe' ? 319 : 330;
+  }
+  get talkingTo() {
+    return this.anchor.prop === 'mate' || this.anchor.prop === 'monk';
+  }
+  get cueY() {
+    return this.talkingTo || (touch.matches && this.barrier)
+      ? this.lane - 373 : this.barrier ? this.focus.y - 55 : this.lane + 55;
+  }
+  get pin() {
+    const { prop: kind, x } = this.anchor;
+    if (kind === 'mate') return this.matePose().front;
+    if (kind === 'basket') return pt(x, this.lane - 88);
+    if (kind === 'monk') return pt(x - 83, this.lane - 168);
+    return pt(x, this.lane + Math.min(0, this.depth) - (kind === 'door' ? 111 : 95));
+  }
+  onProp(x, y) {
+    return Math.abs(x - this.anchor.x) < 96 &&
+      ((y > this.focus.y - 78 && y < this.lane + 36) || Math.abs(y - this.cueY) < 27);
+  }
+  touchHit(x, y) {
+    // The mark stays over the meeting point while the other puppet walks there.
+    // A finger on either the moving puppet or the mark means the same thing.
+    if (this.barrier) return Math.abs(x - this.anchor.x) < 106 && y > this.lane - 285 && y < this.lane + 56;
+    if (!this.talkingTo) return false;
+    const body = this.anchor.prop === 'mate' ? this.mateX : this.monkX;
+    return Math.abs(x - body) < 108 && y > this.lane - 360 && y < this.lane + 30;
+  }
+  tapTarget() {
+    if (this.canAct) return this.interact();
+    this.tapPending = true;
+    // Stop on this side of the light. Arrival gets one attempt, never an
+    // automatic wait for the safe window or an automatic repeat on failure.
+    this.go(this.markX - (this.barrier ? 10 : 0));
+  }
+  cancelTap() {
+    if (this.tapPending) this.goal = null;
+    this.tapPending = false;
+  }
+  onRod(x, y) {
+    const hand = this.heroPose().front;
+    return gap(pt(x, y), hand) < 50 ||
+      (Math.abs(x - this.playerX - this.face * 61) < 36 && y > hand.y && y < this.lane + 117) ||
+      (Math.abs(x - this.playerX) < 60 && y > this.lane - this.heroH && y < this.lane - 117);
+  }
+  pullRod(source, x, y) {
+    this.cancelTap();
+    const aim = source === 'key' ? this.pin : pt(x + this.slowCamera, y);
+    this.rod = { source, aim, grasped: false };
+    this.goal = null;
+    this.rodAim = this.heroPose().front;
+  }
+  moved(x, y) {
+    if (this.interlude) return this.interlude.aim(x, y);
+    if (this.drag?.garden) {
+      this.garden.guide(x + this.slowCamera, y, this.time);
+      return;
+    }
+    if (!this.drag?.source || this.mode !== 'explore' || this.barrier) return;
+    if (!this.rod && Math.hypot(x - this.drag.fromX, y - this.drag.fromY) > (touch.matches ? 21 : 9))
+      this.pullRod(this.drag.source, x, y);
+    if (this.rod && this.rod.source !== 'key') this.rod.aim = pt(x + this.slowCamera, y);
+  }
+  up(x, y, drag) {
+    if (this.interlude) return this.interlude.release();
+    if (drag.garden) {
+      this.garden.release(this.time);
+      if (this.mode === 'explore' && this.onProp(x + this.slowCamera, y)) this.go(this.markX);
+      return;
+    }
+    if (!drag.source || this.mode !== 'explore') return;
+    if (this.rod) this.dropRod(Math.hypot(x - drag.fromX, y - drag.fromY) > 9);
+    else if (drag.tapProp) touch.matches ? this.tapTarget() : this.interact();
+    else if (drag.fromY > this.lane - 170) this.go(drag.world);
+  }
+  keyUp(code) {
+    if (code === 'KeyK' && this.rod?.source === 'key') this.dropRod();
+  }
+  dropRod(swiped = false) {
+    // Inventory and narrative can change only once, on a completed release.
+    const direct = swiped && this.rod.source !== 'key' && gap(this.rod.aim, this.pin) < 38;
+    const caught = this.canAct && (this.rod.grasped || direct);
+    if (caught && direct) {
+      this.rodAim = this.pin;
+      this.rodWeight = 1;
+    }
+    this.rod = null;
+    this.goal = null;
+    if (caught) this.interact();
+  }
+  guideRod(dt, held) {
+    const r = this.rod;
+    const pin = this.pin;
+    if (r.source === 'key') {
+      if (horizontal(held) || vertical(held)) r.steered = true;
+      if (!r.steered) r.aim = pin;
+      else {
+        r.aim.x = clamp(r.aim.x + horizontal(held) * dt * 255, this.playerX - 215, this.playerX + 215);
+        r.aim.y = clamp(r.aim.y + vertical(held) * dt * 255, this.lane - 300, this.lane);
+      }
+    }
+    // A held finger keeps its world target while the actor catches up, even
+    // when walking shifts the camera. Only a new pointer move retargets it.
+    const nearPin = gap(r.aim, pin) < 70 || this.onProp(r.aim.x, r.aim.y);
+    const lifting = r.source === 'prop' && !r.grasped;
+    const seeking = nearPin || lifting;
+    if (seeking && Math.abs(this.markX - this.playerX) > 4) this.go(this.markX);
+    else this.goal = null;
+    if (Math.abs(this.walkSpeed) < 55) this.heading(seeking || r.grasped ? this.anchor.x : r.aim.x);
+    const carrying = r.grasped && this.quest?.take && !this.talkingTo;
+    const aim = seeking && !carrying ? pin : r.aim;
+    this.rodAim = tween(this.rodAim, aim, 1 - Math.exp(-dt * 23));
+    if (seeking && this.canAct && gap(this.heroPose().front, pin) < 26) r.grasped = true;
+    else if (!carrying && !seeking) r.grasped = false;
+    if (!this.canAct) r.grasped = false;
+  }
   edge(code) {
+    this.cancelTap();
     this.inputStyle = 'keyboard';
+    if (this.interlude) return this.interlude.key(code);
     if (this.mode === 'silhouette') {
       const pick = /^(?:Digit|Numpad)([1-3])$/.exec(code);
       if (pick) this.pickSilhouette(Number(pick[1]) - 1);
@@ -827,6 +1018,7 @@ export class Story extends Stage {
       return;
     }
     if (this.mode === 'explore') {
+      if (code === 'KeyK' && !this.barrier && !this.rod) this.pullRod('key');
       if (actionKeys.includes(code)) this.interact();
       return;
     }
@@ -845,15 +1037,13 @@ export class Story extends Stage {
       if (actionKeys.includes(code)) this.logOffset = 0;
       return;
     }
-    if (count > 1 && this.ready()) {
-      if (['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(code)) {
-        this.choice = (this.choice + count - 1) % count;
-        return;
-      }
-      if (['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(code)) {
-        this.choice = (this.choice + 1) % count;
-        return;
-      }
+    const direction = ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(code) ? -1 :
+      ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(code) ? 1 : 0;
+    if (direction && count > 1 && this.ready()) {
+      do {
+        this.choice = (this.choice + direction + count) % count;
+      } while (this.node.kind === 'verse' && this.wrongChoices.has(this.choice));
+      return;
     }
     if (actionKeys.includes(code)) {
       this.next(this.choice);
@@ -863,7 +1053,9 @@ export class Story extends Stage {
     if (d && this.ready() && this.card().options[Number(d[1]) - 1]) this.next(Number(d[1]) - 1);
   }
   down(x, y) {
+    this.cancelTap();
     this.inputStyle = 'pointer';
+    if (this.interlude) return this.interlude.press(x, y);
     if (this.mode === 'silhouette') {
       const index = shadowX.findIndex((sx) => Math.abs(sx - x) < 96 && y > 260 && y < 680);
       if (index >= 0) this.pickSilhouette(index);
@@ -872,6 +1064,10 @@ export class Story extends Stage {
     }
     if (this.mode === 'dialogue') {
       const b = this.boxes.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+      if (b?.id === 'reading') {
+        this.toggleReading();
+        return;
+      }
       if (b?.id === 'previous') {
         this.previous();
         return;
@@ -901,21 +1097,36 @@ export class Story extends Stage {
       return;
     }
     if (this.mode !== 'explore') return;
-    const w = x + this.slowCamera,
-      fy = this.focus.y,
-      tx = this.anchor.x;
-    const labelY = fy - (['mate', 'monk'].includes(this.anchor.prop) ? 156 : 55);
-    if (Math.abs(w - tx) < 96 && ((y > fy - 78 && y < this.lane + 36) || Math.abs(y - labelY) < 27)) {
-      if (this.inReach) this.interact();
-      else this.go(this.markX + (this.markX < this.playerX ? 20 : -20));
+    if (touch.matches && Math.abs(x - clamp(this.screen(this.anchor.x), 105, 1495)) < 90 &&
+        Math.abs(y - this.cueY) < 72) return this.tapTarget();
+    const w = x + this.slowCamera, tapProp = this.onProp(w, y) || (touch.matches && this.touchHit(w, y));
+    if (!this.barrier && (this.onRod(w, y) || (tapProp && this.canAct))) {
+      this.drag.since = this.time;
+      this.drag.source = tapProp && this.canAct && !this.talkingTo && !this.onRod(w, y) ? 'prop' : 'hand';
+      this.drag.tapProp = tapProp && (this.canAct || touch.matches);
+      if (this.drag.tapProp || !tapProp) return;
+      this.drag.source = null;
+    }
+    if (tapProp) {
+      if (touch.matches) this.tapTarget();
+      else if (this.inReach) this.interact();
+      else this.go(this.markX);
       return;
     }
     if (y > this.lane - 170 && y < this.lane + 130) {
       this.go(w);
       this.depth = clamp(y - this.lane, -13, 13);
+    } else if (!this.barrier && y >= 80 && y <= this.lane - 170) {
+      this.drag.garden = true;
+      this.garden.guide(w, y, this.time);
     }
   }
   hover(x, y) {
+    if (this.interlude) return true;
+    if (this.mode === 'explore') {
+      const w = x + this.slowCamera;
+      return this.onProp(w, y) || (!this.barrier && this.onRod(w, y));
+    }
     if (this.mode === 'silhouette') {
       this.sil.lamp = clamp(x, 340, 1260);
       return (
@@ -933,12 +1144,30 @@ export class Story extends Stage {
     return Boolean(box);
   }
   cancelAction() {
+    this.cancelTap();
+    this.interlude?.release();
+    this.garden.release(this.time);
     this.goal = null;
+    this.rod = null;
   }
   tick(dt, held) {
+    if (this.interlude) {
+      if (this.interlude.tick(dt, held)) {
+        const target = this.interlude.destination;
+        if (this.id==='baishe' && target!==null && this.interlude.count===this.interlude.total)
+          this.actions.push(this.interlude.rain.joined?'共伞':'独撑');
+        this.interlude = this.drag = null;
+        if (target === null) {
+          this.done = true;
+          this.api.returnFromPreview?.();
+        } else this.goto(target);
+      }
+      return;
+    }
     this.flashHand = Math.max(0, (this.flashHand || 0) - dt);
     this.cool = Math.max(0, this.cool - dt);
     this.toastLife = Math.max(0, this.toastLife - dt);
+    this.rodWeight = toward(this.rodWeight, this.rod ? 1 : 0, dt * (this.rod ? 10.5 : 5.8));
     if (this.mode === 'silhouette') {
       this.sil.lamp = clamp(this.sil.lamp + horizontal(held) * dt * 540, 340, 1260);
       this.sil.flash = Math.max(0, this.sil.flash - dt);
@@ -947,45 +1176,94 @@ export class Story extends Stage {
     }
     if (this.mode === 'explore') {
       const old = this.playerX;
-      this.walk(dt, held, 268);
+      if (this.tapPending && (horizontal(held) || vertical(held))) this.cancelTap();
+      if (!this.rod && this.drag?.source && this.time - this.drag.since > .18)
+        this.pullRod(this.drag.source, this.drag.x, this.drag.y);
+      if (this.rod) this.guideRod(dt, held);
+      const steering = this.rod?.source === 'key';
+      const stop = this.goal;
+      this.walk(dt, steering ? noWalkKeys : held, 268);
+      if (stop !== null && (steering || !horizontal(held)) && Math.abs(old - stop) <= 4) {
+        this.playerX = stop;
+        this.walkSpeed = 0;
+      }
       if (this.barrier && this.playerX > this.anchor.x - 10) {
         this.playerX = this.anchor.x - 10;
         this.walkSpeed = (this.playerX - old) / dt;
       }
       this.actualTravel += Math.abs(this.playerX - old);
-      this.depth = clamp(this.depth + vertical(held) * dt * 70, -13, 13);
+      if (!steering) this.depth = clamp(this.depth + vertical(held) * dt * 70, -13, 13);
+      if (!this.rod && this.inReach && Math.abs(this.walkSpeed) < 1) this.heading(this.anchor.x);
     } else if (this.mode === 'dialogue') {
       this.walkSpeed = 0;
       if (!this.logOffset) this.ink = Math.min(textLength(this.card()), this.ink + dt * 48);
     }
     const oldMate = this.mateX;
-    if (this.id === 'baishe' && this.act === 1 && this.nodeId !== 'start')
+    const approach = (goal, speed) => {
+      const gap = Math.abs(this.mateX - goal);
+      return toward(this.mateX, goal, Math.min(speed, Math.sqrt(2 * 1510 * gap)) * dt);
+    };
+    if (this.id === 'baishe' && this.nodeId !== 'start')
       this.monkX = toward(this.monkX, 1560, 195 * dt);
     if (this.mode === 'explore' && this.anchor.prop === 'mate')
-      this.mateX = toward(this.mateX, this.anchor.x, 254 * dt);
+      this.mateX = approach(this.anchor.x, 254);
     else if (this.mode === 'explore' && this.anchor.escort)
-      this.mateX = toward(this.mateX, this.playerX + 94, 266 * dt);
+      this.mateX = approach(this.playerX + this.anchor.approachSide * 154, 286);
+    else if (this.mode === 'explore' && !this.barrier)
+      this.mateX = approach(this.mateStand, 221);
     else if (this.mode === 'dialogue' && this.wingTime === null && this.anchor.prop === 'mate')
-      this.mateX = toward(this.mateX, this.playerX + (this.mateX < this.playerX ? -126 : 126), 140 * dt);
+      this.mateX = approach(this.playerX + (this.mateX < this.playerX ? -222 : 222), 178);
     this.mateSpeed = (this.mateX - oldMate) / dt;
     this.mateStride += Math.abs(this.mateX - oldMate) * 0.027;
-    if (this.mode === 'dialogue') this.face = this.mateX < this.playerX ? -1 : 1;
+    // Pass on a separate plane; avoid flipping the partner back and forth
+    // when the feet cross. In an escort, both turn in the direction of travel.
+    const apart = Math.abs(this.playerX - this.mateX);
+    const passing = clamp((215 - apart) / 95, 0, 1);
+    this.mateDepth = toward(this.mateDepth, -8 - 22 * passing, dt * 81);
+    if (Math.abs(this.mateSpeed) > 70) this.mateFace = Math.sign(this.mateSpeed);
+    else if (apart > 68) this.mateFace = Math.sign(this.playerX - this.mateX);
+    if (this.mode === 'explore' && !this.barrier)
+      this.garden.tick(dt, this.time, this.heroPose(), this.matePose(), this.rod);
+    if (this.tapPending && this.goal === null && this.canAct) this.interact();
+    if (this.mode === 'dialogue')
+      this.heading(this.anchor.prop === 'monk' ? this.monkX : this.mateX);
   }
-  drawActor(c, who, foot, y, h, reach = 0, alpha = 1) {
-    const player = who === 'hero',
-      x = this.screen(foot),
-      f = player ? this.face : this.playerX < foot ? -1 : 1;
-    const speed = player ? this.walkSpeed : this.mateSpeed,
-      stride = player ? this.stride : this.mateStride;
-    const dip = this.node.effect === 'bow' && !player ? Math.sin(Math.min(1, this.age / 1.6) * Math.PI) * 7 : 0;
-    const pulse = Math.sin(this.time * 1.6 + (player ? 0.8 : 0)) * 2,
-      step = Math.sin(stride) * Math.min(1, Math.abs(speed) / 165);
-    const lean = clamp((player ? speed : 0) * 0.007, -2.1, 2.1) + dip;
-    oval(c, x, y + 1, 30, 3.5, '#41362b29');
-    return this.api.puppet?.(c, this.id, who, x, y, h, {
-      facing: f,
-      front: pt(x + f * (70 + reach + 12 * step), y - h * 0.51 + pulse - (15 * reach) / 41 + step * 5),
-      rear: pt(x - f * 16, y - h * 0.5 + dip),
+  matePose() {
+    const x = this.mateX, y = this.lane + this.mateDepth, f = this.mateFace;
+    const dip = this.node.effect === 'bow' ? Math.sin(Math.min(1, this.age / 1.6) * Math.PI) * 7 : 0;
+    const step = Math.sin(this.mateStride) * Math.min(1, Math.abs(this.mateSpeed) / 165);
+    const lean = clamp(this.mateSpeed * .007, -2.1, 2.1) + f * dip;
+    const offer = this.anchor.prop === 'mate' && this.inReach ? .21 : 0;
+    const angle = (this.id === 'liangzhu' ? .38 : .16) - offer + .24 * step + .03 * Math.sin(this.time * 2);
+    const front = forearm(this.id, x, y, this.mateH, f, lean, angle);
+    return { x, y, facing: f, front, lean, speed: this.mateSpeed, stride: this.mateStride };
+  }
+  heroPose() {
+    const x = this.playerX, y = this.lane + this.depth, h = this.heroH, f = this.face;
+    const step = Math.sin(this.stride) * Math.min(1, Math.abs(this.walkSpeed) / 165);
+    const pulse = Math.sin(this.time * 1.6 + .8) * 2;
+    const voice = this.id === 'wjiapo' && this.act === 2 && !this.rod && !this.handoff && !this.api.reducedMotion?.matches
+      ? (this.api.music?.ariaLevel || 0) * (1 - Math.min(1, Math.abs(this.walkSpeed) / 160)) : 0;
+    const reach = (this.flashHand || 0) * 27 + (this.node.effect === 'hands' ? 20 : 0) + voice * 13;
+    let aim = pt(x + f * (81 + reach + 13 * step), y - h * .53 + pulse - reach * .62 + step * 5 - voice * 27);
+    if (this.rodWeight && this.rodAim) aim = tween(aim, this.rodAim, this.rodWeight);
+    const bow = clamp((aim.y - y + h * .48) / 56, 0, 1) * 19;
+    const lean = clamp(this.walkSpeed * .007, -2.1, 2.1) + f * bow;
+    // Shift the pivot up as the weight rolls onto the forward toe.
+    const sole = y - 47 * Math.sin(bow * Math.PI / 180);
+    const front = reachPose(this.id, x, sole, h, f, aim, lean);
+    return { x, y: sole, facing: f, front, lean, speed: this.walkSpeed, stride: this.stride };
+  }
+  drawActor(c, who, pose, h, alpha) {
+    const { y, facing, front, speed, stride, lean } = pose;
+    const x = this.screen(pose.x);
+    const foot = who === 'hero' ? this.lane + this.depth : y;
+    oval(c, x, foot + 1, 30, 3.5, '#41362b29');
+    return this.renderActor(c, who, x, y, h, {
+      facing,
+      front: pt(this.screen(front.x), front.y),
+      rear: pt(x - facing * 16, y - h * 0.5),
+      depth: clamp((this.lane - foot) / 55, 0, .6),
       speed,
       stride,
       lean,
@@ -995,6 +1273,8 @@ export class Story extends Stage {
   }
 
   paint(c) {
+    sceneLight(c, this);
+    if (this.interlude) return this.interlude.paint(c, this);
     const n = this.node,
       t = this.time,
       feet = this.lane,
@@ -1022,21 +1302,43 @@ export class Story extends Stage {
       for (let k = this.gate; k < doors.length; k++)
         goldenVeil(c, this.screen(doors[k]), feet - 1, t, k === this.gate ? this.gateOpen : 0.1, k % 2 ? 1 : -1);
     }
-    const a = this.anchor;
-    if (a && a.prop !== 'light') smallProp(c, a.prop, this.screen(a.x), feet + 1, t);
-    const heroH = sea ? 319 : 330,
-      mateH = sea ? 330 : 319,
-      reach = (this.flashHand || 0) * 27 + (n.effect === 'hands' ? 20 : 0);
-    const h = () => this.drawActor(c, 'hero', px, feet + this.depth, heroH, reach, 1 - away);
-    const m = () => this.drawActor(c, 'partner', mx, feet - 3, mateH, reach, 1 - away);
+    const a = this.anchor, target = this.screen(a.x);
+    const hero = this.heroPose(), mate = this.matePose(), { heroH, mateH } = this;
+    // Echo the grip chosen in the rain when they meet again on Broken Bridge.
+    const recall=sea && this.act===2 && ['clear','after'].includes(this.nodeId) &&
+      this.mode!=='explore' && rainMemory(this.actions) && Math.abs(px-mx)<274;
+    const together=recall && this.actions.includes('共伞');
+    if(recall){
+      const x=(px+mx)*.5;
+      hero.front=pt(x,feet-208);
+      if(together)mate.front=pt(x,feet-217);
+    }
+    const hand = pt(this.screen(hero.front.x), hero.front.y);
+    const other = pt(this.screen(mate.front.x), mate.front.y);
+    const lifted = a.take && (this.rod?.grasped || this.inventory.has(a.take));
+    if (a.prop === 'book' || a.prop === 'table') {
+      desk(c, target, feet + 1);
+      if (a.prop === 'book' && !lifted) book(c, target, feet - 80, .87);
+      if (a.prop === 'table' && !this.inventory.has('粗碗')) prop(c, 'hearth', target, feet - 70, t);
+    } else if (a.prop !== 'light' && (!lifted || ['blossom','stela'].includes(a.prop))) {
+      smallProp(c, a.prop, target, feet + 1, t);
+    }
+    if (this.mode === 'explore' && !this.barrier)
+      this.garden.paint(c, t, this.slowCamera, feet);
+    const h = () => this.drawActor(c, 'hero', hero, heroH, 1 - away);
+    const m = () => this.drawActor(c, 'partner', mate, mateH, 1 - away);
     if (away < 1) {
-      if (this.depth >= -3) {
+      if (this.depth >= this.mateDepth) {
         m();
         h();
       } else {
         h();
         m();
       }
+    }
+    if(recall){
+      const tilt=together?0:(screenMate-screenX)*.35;
+      silkUmbrella(c,hand,hand.x+tilt,1.25);
     }
     if (away > 0) {
       c.save();
@@ -1051,18 +1353,38 @@ export class Story extends Stage {
       );
       c.restore();
     }
-    if (n.kind === 'verse' && this.mode === 'dialogue')
-      book(c, screenMate + (mx > px ? -70 : 70), feet - 159, 0.62);
-    if (n.effect === 'bow' && this.id === 'wjiapo') smallProp(c, 'sleeve', screenMate - 58, feet - 145, t);
+    if (away === 0) {
+      const swing = Math.sin(this.stride) * clamp(this.walkSpeed / 260, -1, 1) * .16;
+      const progress = this.handoff ? clamp((t - this.handoff.at) / .52, 0, 1) : 0;
+      const give = this.handoff?.give;
+      const receiving = give && a.prop === 'mate';
+      if (receiving) {
+        const position = tween(hand, other, progress);
+        position.y -= Math.sin(progress * Math.PI) * 19;
+        heldItem(c, give, position, 0, t);
+      } else if (n.kind === 'verse' && this.mode === 'dialogue') {
+        book(c, other.x, other.y - 6, .62);
+      }
+      const item = this.rod?.grasped && this.quest?.take && !this.talkingTo
+        ? this.quest.take : this.handoff?.take || (this.mode === 'explore' && this.quest?.give);
+      if (item && !(receiving && progress < .8)) heldItem(c, item, hand, swing, t);
+      if (this.rod && this.canAct) {
+        const pin = this.pin;
+        contact(c, this.rod.grasped ? hand : pt(this.screen(pin.x), pin.y), this.rod.grasped, t);
+      }
+    }
     if (this.transition || this.done) {
       this.boxes = [];
       return;
     }
     if (this.mode === 'explore') {
       this.boxes = [];
-      drawTask(c, this.id, this.task);
-      const y = this.focus.y - (a.prop === 'mate' || a.prop === 'monk' ? 156 : 55);
-      cueAt(c, this.screen(a.x), y, this.suspended ? '续谈' : a.verb, this.canAct, t, this.inputStyle);
+      if (!this.api.hasObjectiveHUD) drawTask(c, this.id, this.task);
+      if (touch.matches && this.barrier && this.gateOpen >= .46)
+        light(c, target, this.cueY, 42, t, '#ffe58e');
+      if (!this.rod || !this.canAct)
+        cueAt(c, target, this.cueY, this.suspended ? '续谈' : a.verb, !touch.matches && this.canAct, t,
+          this.inputStyle, this.talkingTo, touch.matches ? 0 : this.age);
       return;
     }
     if (this.api.isPortraitUI?.()) {
@@ -1077,13 +1399,14 @@ export class Story extends Stage {
       ];
     if (sea) faces.push({ x: this.screen(monkWorld), y: feet - 267 });
     const panel =
-      n.kind === 'verse' && this.verseState === 'paired'
+      !this.logOffset && n.kind === 'verse' && this.verseState === 'paired'
         ? drawPaired(c, this.id, ca, { time: this.time })
         : n.kind === 'verse' && ca.options?.length > 1
         ? drawVerse(c, this.id, ca, {
             selected: this.choice,
             hover: this.hoverIndex,
             wrong: this.wrongChoices,
+            reading: this.readingExpanded,
             time: this.time,
             hint: this.node?.kind === 'verse' ? poems[this.node.index].hint : ''
           })
@@ -1105,21 +1428,52 @@ export class Story extends Stage {
     this.boxes = panel.buttons;
     this.bounds = panel.bounds;
   }
+  get objective(){return this.mode==='explore'?this.task:undefined;}
   get task() {
     if (this.toastLife > 0) return this.toast;
-    return this.suspended ? '回到刚才的位置，继续交谈' : this.anchor?.objective;
+    if (this.barrier) return touch.matches && this.gate ? '' : isEn() ? 'Cross as the light fades' : '光收时过';
+    if (touch.matches) {
+      if (this.rod?.grasped) return isEn() ? 'Release' : '松手';
+      if (this.rod || this.tapPending || this.garden.aim || this.age < 6 || this.age > 10) return '';
+      return L(this.suspended ? '续谈' : this.anchor.verb);
+    }
+    if (this.suspended) return isEn() ? 'Resume' : '续谈';
+    if (this.garden.aim) return '';
+    if (this.canAct) {
+      if (this.rod?.grasped) return isEn() ? 'Release to ' + L(this.anchor.verb).toLowerCase() : '松手 · ' + this.anchor.verb;
+      if (this.rod) return isEn() ? 'Aim for the glint' : '对准亮处';
+      if (this.age < 4 || Math.abs(this.walkSpeed) > 8) return '';
+      return this.inputStyle === 'keyboard'
+        ? (isEn() ? 'Hold K + arrows' : '按住 K 调腕')
+        : (isEn() ? 'Drag the wrist' : '拖动手腕');
+    }
+    if (!this.garden.used && this.age > 2.5 && this.age < 4.8 && this.beat === 1 && Math.abs(this.walkSpeed)<5) return this.garden.prompt;
+    return this.age >= 7 && Math.abs(this.walkSpeed) < 5 ? this.anchor?.objective : '';
   }
   detail() {
     const talk = this.mode === 'dialogue',
       c = talk ? this.card() : null;
     const canExplore = this.mode === 'explore' && !this.transition && !this.done;
+    const wrist = this.heroPose().front;
     return {
-      cameraFull: !canExplore,
+      // Keep the actors in frame as a normal conversation opens. The poem
+      // slips still need the extra space above and below the full stage.
+      cameraFull: !canExplore && !(touch.matches && talk && this.node.kind !== 'verse'),
       touchControls: canExplore ? 'story' : undefined,
       task: canExplore ? this.task : undefined,
       cameraActor: pt(this.screen(this.playerX), this.lane + this.depth - 165),
       cameraFocus: pt(this.screen(this.focus.x), this.focus.y),
       stageAction: this.mode,
+      rod: canExplore && !this.barrier ? {
+        x: this.screen(wrist.x), y: wrist.y,
+        pinX: this.screen(this.pin.x), pinY: this.pin.y,
+        source: this.rod?.source, grasped: !!this.rod?.grasped
+      } : null,
+      garden: canExplore && !this.barrier ? {
+        kind: this.garden.kind, guiding: !!this.garden.aim,
+        ripples: this.garden.traces.length,
+        wings: this.id === 'liangzhu' ? this.garden.pair.map(p => pt(this.screen(p.x), p.y)) : undefined
+      } : null,
       physicalTarget: this.anchor ? this.markX : null,
       canInteract: this.canAct,
       objective: this.anchor?.objective,
@@ -1136,7 +1490,7 @@ export class Story extends Stage {
             source: c.source || '',
             vertical: !!(c.quote || c.vertical),
             options: c.options,
-            shown: this.logOffset ? textLength(c) : Math.floor(this.ink),
+            shown: this.logOffset || this.ready() ? textLength(c) : Math.floor(this.ink),
             total: textLength(c),
             ready: this.logOffset ? true : this.ready(),
             selected: this.choice
@@ -1164,6 +1518,7 @@ export class Story extends Stage {
       barrierRetries: this.barrierMisses,
       feetY: this.lane + this.depth,
       mateX: this.screen(this.mateX),
+      ...(this.interlude ? this.interlude.detail() : {}),
       onBoat: false
     };
   }

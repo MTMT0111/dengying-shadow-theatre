@@ -1,0 +1,92 @@
+/* Let the last frame stay visible while choosing the next play. */
+#curtainCall {
+  align-items:end;background:linear-gradient(transparent 42%,#12170922 58%,#080f0eda 86%,#080e0ef5);
+}
+#curtainCall::before,#curtainCall::after,#curtainCall .curtain-paper::before,#curtainCall .curtain-paper::after{display:none}
+#curtainCall .curtain-paper{
+  padding:0 4px max(8px,env(safe-area-inset-bottom));width:min(880px,96vw);
+  background:none;box-shadow:none;border:0;overflow:auto;text-shadow:0 1px 5px #161007;
+}
+#curtainCall .curtain-paper h2{display:inline;font-size:clamp(23px,3.7vh,37px);color:#fff3c5}
+#curtainCall .curtain-paper>p{margin:0 0 0 .85em;display:inline;color:#ffe7ab}
+#curtainCall .curtain-buttons{margin-top:6px}
+#curtainCall .takeaway{display:flex;justify-content:center;gap:.65em;margin:7px auto}
+#curtainCall .takeaway button{background:none;cursor:pointer;color:#ffefca;font:18px var(--kai);padding:0 8px;min-height:42px;border:0;text-shadow:0 2px 5px #180901}
+#curtainCall .curtain-buttons button,#studio button,#studio a{
+  border:1px solid #dec28d9e;border-radius:40px;background:#152e26d9;box-shadow:none;
+  padding:8px 21px;cursor:pointer;min-height:44px;color:#fff0cc;font:19px "Theatre Kai",KaiTi,serif;
+}
+#curtainCall #nextPlay,#studio #filmRod {background:#9a3524;box-shadow:none}
+#studio{
+  padding:0;overflow:hidden;border:none;max-height:none;max-width:none;
+  width:100vw;height:100dvh;margin:auto;background:#17241c;color:#fff4d5;
+}
+#studio[open]{display:grid;place-items:center}
+#studio::backdrop{background:#0a1814}
+#workbench{position:absolute;inset:0;display:block;min-height:0;min-width:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+#workbench:active{cursor:grabbing}
+.studio-top,.studio-bottom{
+  position:absolute;left:0;right:0;pointer-events:none;display:flex;align-items:center;
+  padding:clamp(12px,3vmin,42px) max(4vw,env(safe-area-inset-left)) 6vh;
+  text-shadow:0 2px 6px #251505;gap:10px;
+}
+.studio-top{top:0;justify-content:space-between;background:linear-gradient(#13130f9c,transparent)}
+#studioHeading{font:clamp(21px,3.3vmin,32px) "Theatre Kai",KaiTi,serif;margin:0}
+#studio button,#studio a{pointer-events:auto;min-width:44px;text-decoration:none}
+#studioClose{padding:0!important;font:26px serif!important}
+.studio-bottom{
+  bottom:0;justify-content:center;flex-direction:column;text-align:center;
+  padding:6vh 3vw max(3.5vh,env(safe-area-inset-bottom));background:linear-gradient(transparent,#0a100ce0)
+}
+.studio-bottom p{margin:0;font:clamp(17px,2.45vmin,26px)/1.32 "Theatre Kai",KaiTi,serif}
+.studio-bottom div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+@media(max-width:690px),(max-height:510px){
+  #studio button,#studio a{font-size:16px;padding:6px 12px}
+  .studio-bottom{gap:7px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  #curtainCall .takeaway{margin:0}
+  #curtainCall .curtain-buttons button{padding:7px 16px;font-size:17px}
+  #curtainCall .curtain-paper>p{font-size:15px}
+  #curtainCall .curtain-paper h2{font-size:20px}
+}
+@media(max-height:510px) and (orientation:landscape){
+  #curtainCall .curtain-paper{display:flex;align-items:center;justify-content:space-evenly;gap:8px;flex-wrap:wrap;padding-bottom:0}
+  #curtainCall .curtain-paper>p{display:none}
+  #curtainCall .takeaway{gap:0}
+  #curtainCall .curtain-buttons{margin:0}
+}
+#cutSheet{display:none}
+@page{size:A4 portrait;margin:16mm}
+@media print{
+  body.printingWings,html:has(.printingWings){background:white!important;height:auto!important;overflow:visible!important;color:#281c16;display:block}
+  .printingWings #stage,.printingWings #studio{display:none!important}
+  .printingWings #cutSheet{display:block;width:178mm;font:12pt/1.65 serif;color:#2e251c}
+  #cutSheet h1{font:23pt serif;margin:0 0 7mm}
+  #cutSheet>svg{display:block;margin:7mm auto}
+  #cutSheet>div{display:flex;gap:8mm;align-items:center;border-top:1px solid #999}
+  #cutSheet small{font-size:10pt}
+}
+#studioHeading{margin-right:auto;text-wrap:balance}
+#studio .studio-top{justify-content:end}
+#studio #folioOpen{background:#502718b0}
+#folio{
+  z-index:2;position:absolute;top:max(76px,13vh);right:4vw;
+  max-width:min(90vw,355px);max-height:calc(100dvh - 160px);overflow:auto;
+  padding:20px 23px;color:#452b1b;text-shadow:none;
+  background:#ffedc9f7;border-radius:6px;box-shadow:0 9px 25px #280e053f;
+  font:18px/1.58 "Theatre Kai",KaiTi,serif;
+}
+#folio h3{font-size:23px;font-weight:500;color:#903524;margin:0}
+#folio p{margin:.6em 0}
+#folio small{font-size:15px;color:#735033}
+@media(max-height:510px){#folio{top:59px;max-height:calc(100dvh - 70px);padding:13px 18px;font-size:16px}
+  .studio-bottom:has(#takeFilm:not([hidden])){flex-direction:row;flex-wrap:wrap}
+  .studio-bottom:has(#takeFilm:not([hidden])) p{flex-basis:100%}
+}
+@media(max-width:450px){#studioHeading{font-size:18px}#studio #folioOpen{padding-inline:9px;white-space:nowrap}.studio-top{gap:5px}}
+#finalScroll{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:none;background:#131d1c;color:#f6deab;text-align:center}
+#finalScroll[open]{display:grid;align-content:center;justify-items:center;gap:10px}
+#finalScroll canvas{width:min(100vw,calc((100dvh - 73px)*1.77778));height:auto;transition:opacity .4s}
+#finalScroll p{position:absolute;top:44%;left:0;right:0;font:24px KaiTi,serif}
+#finalScroll button{border:1px solid #f6deab88;border-radius:25px;padding:8px 17px;margin:0 6px;min-height:44px;background:#294137;color:#f6deab;font:18px KaiTi,serif;cursor:pointer}
+#finalScroll button:last-child{background:#93331d}
+@media (max-width:450px){#curtainCall .takeaway{gap:0;flex-wrap:wrap}#curtainCall .takeaway button{font-size:16px;padding-inline:6px}}

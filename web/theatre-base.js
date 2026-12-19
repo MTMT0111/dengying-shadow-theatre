@@ -5,6 +5,7 @@ export const upKeys=['ArrowUp','KeyW'], downKeys=['ArrowDown','KeyS'];
 export const actionKeys=['Space','KeyJ','Enter','NumpadEnter'];
 export const horizontal=(k)=>Number(rightKeys.some(x=>k.has(x)))-Number(leftKeys.some(x=>k.has(x)));
 export const vertical=(k)=>Number(downKeys.some(x=>k.has(x)))-Number(upKeys.some(x=>k.has(x)));
+const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)');
 export class Stage {
   constructor(key,api){
     this.id=key;this.api=api;this.act=0;this.step=0;this.phase='';this.time=0;this.age=0;this.done=false;
@@ -12,6 +13,7 @@ export class Stage {
     this.goal=null;this.drag=null;this.direct=new Set();this.last=new Set();this.word='';
     this.focus=pt(800,545);this.picked=-1;this.choice=0;this.progress=0;this.assisted=false;
     this.transition=null;this.flash=0;this.lock=0;
+    this.actors=new Map();
   }
   start(){this.api.act?.(0);this.begin();}
   hint(text){if(text && this.word!==text){this.word=text;this.api.hint?.(text);}}
@@ -31,20 +33,74 @@ export class Stage {
   get radius(){return this.assisted?187:133;}
   walk(dt,held,speed=292){
     let d=horizontal(held);
+    let pace=speed;
     if(d)this.goal=null;
     if(!d && this.goal!==null){
       const gap=this.goal-this.playerX;
-      if(Math.abs(gap)<=4){this.goal=null;}else d=Math.sign(gap);
+      d=Math.sign(gap);
+      // Brake to the chosen mark, including the last part of a short tap.
+      pace=Math.min(speed,Math.sqrt(2*2210*Math.abs(gap)));
     }
-    this.walkSpeed=toward(this.walkSpeed,d*speed,(d?1540:1950)*dt);
+    const before=this.walkSpeed;
+    // A reversal plants the leading foot before pushing off in the new direction.
+    const rate=d*before<0?4920:!d?2820:pace<Math.abs(before)?2210:2310;
+    this.walkSpeed=toward(before,d*pace,rate*dt);
     if(d)this.face=d;
     const old=this.playerX;
-    this.playerX=clamp(this.playerX+this.walkSpeed*dt,minX,maxX);
+    this.playerX=clamp(this.playerX+(before+this.walkSpeed)*dt*.5,minX,maxX);
+    if(this.playerX===minX||this.playerX===maxX)this.walkSpeed=0;
     if(this.goal!==null && (this.goal-old)*(this.goal-this.playerX)<=0){
       this.playerX=this.goal;this.goal=null;this.walkSpeed=0;
     }
     this.stride+=Math.abs(this.playerX-old)*.027;
     this.slowCamera=toward(this.slowCamera,clamp(this.playerX-711,0,450),Math.max(430,Math.abs(this.walkSpeed)+66)*dt);
+  }
+  // A puppet turns edge-on around its support rod. Each actor has its own clock,
+  // driven by scene time so pause, retries and a change of act cannot add motion.
+  renderActor(c,who,x,y,h,pose){
+    const hero=who==='hero', face=pose.facing??(hero?1:-1), v=pose.speed||0;
+    const q=this.actors.get(who), dt=this.time-(q?.time??this.time);
+    if(!q||dt<0||dt>.24||q.act!==this.act||reduced?.matches){
+      this.actors.set(who,{time:this.time,act:this.act,turn:face,speed:v,lean:pose.lean||0});
+      return this.api.puppet?.(c,this.id,who,x,y,h,pose);
+    }
+    q.time=this.time;
+    // Keep scripted actions and gripped props locked to their scene-space pins.
+    const pinned=hero?this.handPinned():this.handoff||this.mode==='dialogue'||this.id==='jiehuodu';
+    q.turn=pinned?face:toward(q.turn,face,dt*15);
+    q.speed=toward(q.speed,v,dt*2500);
+    q.lean+=((pose.lean||0)-q.lean)*(pinned?1:1-Math.exp(-dt*26));
+    const motion={...pose,speed:q.speed,lean:q.lean,lag:clamp((q.speed-v)/280,-1,1)};
+    if(q.turn===face)return this.api.puppet?.(c,this.id,who,x,y,h,motion);
+    const dir=q.turn<0?-1:1;
+    const projected=Math.sin(Math.PI*.5*Math.abs(q.turn));
+    const k=.33+.67*projected;
+    motion.facing=dir;
+    motion.mirror=dir!==(hero?1:-1);
+    motion.lean*=projected;
+    for(const pin of ['front','rear']){
+      const p=pose[pin];
+      if(p)motion[pin]=pt(x+(p.x-x)*dir*face*(.64+.36*projected),p.y-(1-projected)*h*.032);
+    }
+    c.save();
+    try{
+      c.translate(x,0);c.scale(k,1);c.translate(-x,0);
+      const result=this.api.puppet?.(c,this.id,who,x,y,h,motion);
+      if(result)for(const point of Object.values(result))if(point)point.x=x+(point.x-x)*k;
+      return result;
+    }finally{c.restore();}
+  }
+  handPinned(){
+    switch(this.id){
+      case 'nezha':case 'wukong':
+        return this.attack||this.plunge||this.dashing||this.spell||this.lift||this.crouch;
+      case 'jiehuodu':
+        return this.rod||this.holding||this.act===1||this.step>0;
+      case 'xixiang':
+        return (this.phase!=='approach'&&this.phase!=='courtyard')||this.tuning&&this.trialCount;
+      default:
+        return this.phase==='offer'||this.phase==='farewell'||this.rod||this.rodWeight||this.handoff||this.quest?.give;
+    }
   }
   player(c,options={}){
     const x=this.screen(this.playerX), y=floor-this.lift;
@@ -52,17 +108,18 @@ export class Stage {
     const stride=Math.sin(this.stride)*Math.min(1,Math.abs(this.walkSpeed)/220);
     const front=options.front||pt(x+f*(80+19*stride),y-height*.53+9*stride);
     const rear=options.rear||pt(x-f*(15+16*stride),y-height*.52-9*stride);
-    oval(c,x,floor+2,Math.max(18,40-this.lift*.1),4,'#4f352020');
+    const surface=(this.id==='jiehuodu'||this.id==='xixiang')?y:floor;
+    oval(c,x,surface+2,Math.max(18,40-(surface-y)*.1),4,'#4f352020');
     const pose={facing:f,mirror:f<0,front,rear,lean:this.walkSpeed*.013,stride:this.stride,
       speed:this.walkSpeed,lift:this.lift,depth:0,time:this.time,...options};
-    const result=this.api.puppet?.(c,this.id,'hero',x,y,height,pose);
+    const result=this.renderActor(c,'hero',x,y,height,pose);
     return result?.front||front;
   }
   partner(c,world,options={}){
     const x=this.screen(world),face=options.facing??(world>this.playerX?-1:1);
     const y=options.y??floor, height=options.height||319;
     const front=options.front||pt(x+face*(75+4*Math.sin(this.time*1.6)),y-height*.54);
-    const res=this.api.puppet?.(c,this.id,'partner',x,y,height,{time:this.time,facing:face,
+    const res=this.renderActor(c,'partner',x,y,height,{time:this.time,facing:face,
       mirror:face>0,front,rear:pt(x-face*15,y-height*.53),lean:1.6*Math.sin(this.time*1.1),
       ...options});
     return res?.front||front;
@@ -124,7 +181,7 @@ export class Stage {
   draw(c){
     c.save();try{
       c.lineCap='round';c.lineJoin='round';
-      this.api.background?.(c,this.id,this.act,this.slowCamera/450,this.time);
+      this.api.background?.(c,this.id,this.act,this.sceneryPan??(this.slowCamera/450),this.time);
       this.paint(c);
     }finally{c.restore();}
   }

@@ -1,5 +1,9 @@
 // The scene doors, paths and feet share the original 1600 × 900 scroll coordinates.
+import {butterfly} from './butterfly-paper.js';
+import {preparePreview} from './art.js';
 import {L,isEn} from './lang.js';
+import {landmark,plaque,selector} from './scroll-marks.js';
+import {breathe,stageLamps} from './scroll-motion.js';
 const point = (x, y) => ({ x, y });
 const shortNames = {
   '借火渡':'Borrowing a Flame', '哪吒闹海':'Nezha', '三借芭蕉扇':'Borrowing the Fan',
@@ -12,20 +16,18 @@ const blend = (a, b, t) => point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 
 const doors = [
-  // Play, sign on the painting, landmark hit ellipse, chop motif.
-  ['jiehuodu', '借火渡', 796, 417, 795, 418, 204, 134, '渡'],
-  ['nezha', '哪吒闹海', 1272, 208, 1278, 135, 208, 109, '海'],
-  ['wukong', '三借芭蕉扇', 352, 217, 353, 149, 201, 112, '扇'],
-  ['liangzhu', '梁山伯与祝英台', 1191, 715, 1184, 633, 183, 109, '蝶'],
-  ['xixiang', '西厢记', 430, 758, 430, 705, 212, 119, '琴'],
-  ['wjiapo', '武家坡', 257, 474, 258, 441, 166, 111, '坡'],
-  ['baishe', '白蛇传', 1337, 478, 1341, 448, 183, 98, '伞']
-].map(([key, name, x, y, cx, cy, rx, ry, chop]) => ({
-  key, name, x, y, cx, cy, rx, ry, chop, width: name.length * 22 + 60
-}));
+  // Play, seal position, landmark hit ellipse.
+  ['jiehuodu','借火渡',692,628,740,655,77,60],
+  ['nezha','哪吒闹海',1034,152,1278,145,220,122],
+  ['wukong','三借芭蕉扇',565,149,353,149,218,125],
+  ['liangzhu','梁祝',1029,676,1184,658,192,139],
+  ['xixiang','西厢记',583,722,414,711,233,126],
+  ['wjiapo','武家坡',393,413,242,428,170,115],
+  ['baishe','白蛇传',1178,410,1341,445,183,109]
+].map(([key,name,x,y,cx,cy,rx,ry]) => ({key,name,x,y,cx,cy,rx,ry}));
 
 const stops = [
-  [794, 540], [1265, 246], [353, 251], [1183, 757], [435, 819],
+  [812, 622], [1265, 246], [353, 251], [1183, 757], [435, 819],
   [262, 512], [1332, 524], [828, 696], [1065, 507], [558, 548]
 ].map(([x, y]) => point(x, y));
 
@@ -94,7 +96,7 @@ function projectRoad(x, y) {
 function hitTest(x, y) {
   for (let i = 0; i < doors.length; i++) {
     const d = doors[i];
-    if (Math.abs(x-d.x) <= d.width/2+7 && Math.abs(y-d.y) <= 20) return {door:i};
+    if (Math.hypot(x-d.x,y-d.y) <= 39) return {door:i};
   }
   let best = -1, score = 1;
   for (let i = 0; i < doors.length; i++) {
@@ -112,142 +114,97 @@ function line(ctx, points, color, width) {
   for (let i=1; i<points.length; i++) ctx.lineTo(points[i].x,points[i].y);
   ctx.lineWidth=width; ctx.strokeStyle=color; ctx.stroke();
 }
-function lamp(ctx, x, y, scale, time, lit) {
-  ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale);
-  ctx.rotate(Math.sin(time*1.3 + x*.009)*.045);
-  const pulse = .92+.08*Math.sin(time*2.6+x);
-  const glow = ctx.createRadialGradient(0,0,1,0,0,lit?33:22);
-  glow.addColorStop(0,lit?'rgba(255,237,151,.9)':'rgba(255,230,146,.54)');
-  glow.addColorStop(.5,'rgba(255,189,65,.22)'); glow.addColorStop(1,'rgba(255,177,61,0)');
-  ctx.fillStyle=glow; ctx.fillRect(-34,-34,68,68);
-  ctx.strokeStyle='#603c24'; ctx.lineWidth=1.6;
-  ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(0,-10);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(-5,-9);ctx.quadraticCurveTo(-10,-1,-6,5);
-  ctx.lineTo(-3,9);ctx.lineTo(3,9);ctx.lineTo(6,5);ctx.quadraticCurveTo(10,-1,5,-9);ctx.closePath();
-  ctx.fillStyle=lit?'#ffdd7c':'#edb45d';ctx.fill();ctx.stroke();
-  ctx.lineWidth=.8;ctx.strokeStyle='#ac612b';
-  for (const dir of [-1,1]) {
-    ctx.beginPath();ctx.moveTo(dir*1.5,-8);ctx.quadraticCurveTo(dir*5,0,dir*1.5,8);ctx.stroke();
-  }
-  ctx.fillStyle='#663d23';ctx.fillRect(-5.5,-11,11,3);ctx.fillRect(-4,8,8,2.5);
-  ctx.fillStyle='#b44e33';ctx.fillRect(-1.4,10,2.8,6);
-  ctx.fillStyle='rgba(255,249,192,'+pulse+')';ctx.fillRect(-.8,-5,1.6,10);
-  ctx.restore();
-}
 function paintRoads(ctx) {
-  ctx.lineCap='round'; ctx.lineJoin='round';
-  for (const road of roads) {
-    line(ctx,road.path,road.style===3?'rgba(116,77,43,.24)':'rgba(107,73,45,.36)',road.style===3?5:7);
-    line(ctx,road.path,'rgba(236,208,158,.78)',road.style===3?3.1:4.8);
-    if (road.style===0 || road.style===3) {
-      for(let d=11;d<road.total;d+=road.style===3?14:23) {
-        const p=along(road,d), j=Math.sin(d)*1.8;
-        line(ctx,[point(p.x-2+j,p.y+1.3),point(p.x+2+j,p.y-.4)],'rgba(113,87,59,.69)',1.2);
-      }
-      continue;
-    }
-    const deck=[];
-    for (let d=road.total*.23; d<road.total*.8; d+=3) deck.push(along(road,d));
-    line(ctx,deck.map(p=>point(p.x,p.y+3)),'#745234',14);
-    line(ctx,deck,'#c59a65',12);
-    let prev=null, count=0;
-    for(let d=road.total*.23; d<road.total*.80; d+=6.1, count++) {
-      const p=along(road,d), q=along(road,d+1);
-      const n=Math.max(.001,length(p,q)), sign=q.x>=p.x?1:-1;
-      const nx=-(q.y-p.y)*sign/n, ny=(q.x-p.x)*sign/n;
-      const near=point(p.x+nx*6,p.y+ny*6), far=point(p.x-nx*6,p.y-ny*6);
-      line(ctx,[far,near],'#806342',1.6);
-      line(ctx,[point(far.x+1,far.y-.7),point(near.x+1,near.y-.7)],'#d8b47c',.9);
-      if(count%3===0){
-        const head=point(far.x,far.y-(road.style===1?14:8));
-        line(ctx,[far,head],'#765034',1.9);
-        if(prev) line(ctx,[prev,head],'#895c37',1.5);
-        ctx.fillStyle='#d7ad6a';ctx.fillRect(head.x-1.3,head.y-1,2.6,1.5);prev=head;
-      }
-    }
-  }
-}
-function chop(ctx,x,y,char,stamped) {
-  ctx.save();ctx.translate(x,y);ctx.rotate(-.045);
-  ctx.fillStyle=stamped?'#a14130':'#5a4733';ctx.fillRect(-9,-9,18,18);
-  ctx.strokeStyle=stamped?'#f2c095':'#a58b61';ctx.lineWidth=.9;ctx.strokeRect(-7.8,-7.8,15.6,15.6);
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=stamped?'#ffe7b2':'#c3ab7c';
-  ctx.font='bold 13px "Theatre Kai", KaiTi, STKaiti, serif';ctx.fillText(char,0,.8);ctx.restore();
-}
-function sign(ctx, i, time, active, stamped) {
-  const d=doors[i], w=d.width, h=31, left=-w/2;
-  const name=signName(d.name), en=isEn();
-  ctx.save();ctx.translate(d.x,d.y);
-  // Ends of the lacquered wooden sign are cut inwards like a tiny opera placard.
-  ctx.beginPath();ctx.moveTo(left+4,-h/2);ctx.lineTo(-left-4,-h/2);ctx.lineTo(-left,-11);
-  ctx.lineTo(-left-1,10);ctx.lineTo(-left-5,h/2);ctx.lineTo(left+4,h/2);
-  ctx.lineTo(left,10);ctx.lineTo(left,-11);ctx.closePath();
-  ctx.fillStyle=active?'#573724':'rgba(54,45,36,.9)';ctx.fill();
-  ctx.strokeStyle=active?'#ffd792':'#b79664';ctx.lineWidth=active?1.8:1.2;ctx.stroke();
-  ctx.fillStyle=active?'#ffebb2':'#f4e0ba';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font=en?'600 14px "Palatino Linotype", "Book Antiqua", Georgia, serif':'600 21px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';
-  if(en){ctx.textAlign='left';ctx.fillText(name,left+28,1,w-58);}
-  else ctx.fillText(name,0,1);
-  lamp(ctx,left+13,0,active||stamped?1.12:.91,time,active||stamped);
-  if(stamped){
-    ctx.fillStyle='#8d3f2f';ctx.fillRect(-43,20,86,26);
-    ctx.strokeStyle='#d4b17a';ctx.lineWidth=1;ctx.strokeRect(-40,23,80,20);
-    ctx.font=en?'13px "Palatino Linotype", "Book Antiqua", Georgia, serif':'19px "Theatre Kai", KaiTi, STKaiti, serif';
-    ctx.fillStyle='#fff0c9';ctx.fillText(L('已通关'),0,33,80);
-  }
-  chop(ctx,-left-14,0,d.chop,stamped);
-  ctx.restore();
-}
-
-function compactSign(ctx, i, time, active, stamped, keyboardFocus) {
-  const door = doors[i], name = signName(door.name), en = isEn();
-  const textEdge = en ? 0 : door.name.length * 12;
-  ctx.save();
-  ctx.translate(door.x, door.y);
-  ctx.font = en ? '600 19px "Palatino Linotype", "Book Antiqua", Georgia, serif' : '600 24px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';
-  const signEdge = en ? ctx.measureText(name).width / 2 : textEdge;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = '#342818';
-  ctx.fillStyle = active ? '#ffe3a2' : '#fff1d3';
-  if (en) { ctx.strokeText(name, 0, 0, 320); ctx.fillText(name, 0, 0, 320); }
-  else { ctx.strokeText(name, 0, 0); ctx.fillText(name, 0, 0); }
-  lamp(ctx, -signEdge - 13, 0, active ? 1.12 : .91, time, active || stamped);
-  if (stamped) {
-    ctx.beginPath();
-    ctx.moveTo(textEdge + 7, 1);
-    ctx.lineTo(textEdge + 11, 5);
-    ctx.lineTo(textEdge + 19, -5);
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = '#ffe3a2';
-    ctx.stroke();
-  }
-  if (active && keyboardFocus) {
-    ctx.font = en ? '600 14px "Palatino Linotype", "Book Antiqua", Georgia, serif' : '600 16px "Theatre Kai", KaiTi, STKaiti, SimSun, serif';
-    ctx.strokeStyle = '#342818';
-    ctx.lineWidth = 3;
-    if (en) { ctx.strokeText(L('回车入戏'), 0, 24, 220); ctx.fillText(L('回车入戏'), 0, 24, 220); }
-    else { ctx.strokeText('回车入戏', 0, 24); ctx.fillText('回车入戏', 0, 24); }
+  ctx.save();ctx.lineCap='round';
+  for(const road of roads){
+    ctx.setLineDash([1,11]);
+    line(ctx,road.path,'rgba(41,24,12,.48)',3.7);
+    line(ctx,road.path,'rgba(255,222,141,.73)',2.1);
   }
   ctx.restore();
 }
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const kai='"Theatre Kai",KaiTi,STKaiti,serif';
+const sealFont='bold 16px '+kai;
+function seal(ctx,x,y,text,size=22) {
+  ctx.save();ctx.translate(x,y);ctx.rotate(-.05);ctx.scale(size/22,size/22);
+  ctx.fillStyle='#ad2b18';ctx.fillRect(-11,-11,22,22);
+  ctx.strokeStyle='#ffdda0';ctx.lineWidth=1;ctx.strokeRect(-9.5,-9.5,19,19);
+  ctx.font=sealFont;ctx.fillStyle='#fff0bb';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(text,0,1);ctx.restore();
+}
+function light(ctx,x,y,r,color) {
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color);g.addColorStop(1,'rgba(255,160,40,0)');
+  ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);
+}
+// Stage the same articulated figures used in the plays behind the little proscenium.
+function playbill(puppet) {
+  let role='',ready=false,arrival=0;
+  let lead=null,previous=0;
 
-export function createMap({enter, sprite, img, completed = new Set()}) {
+  function draw(ctx,index,t,aria,aim,syllable,voice) {
+    const key=index>=0?doors[index].key:'';
+    if(key!==role){
+      role=key;ready=false;lead=null;
+      if(key)preparePreview(key).then(()=>{
+        if(key===role){ready=true;arrival=null;}
+      }).catch(()=>{/* A missing preview leaves the title in place. */});
+    }
+    if(!ready||!key)return;
+    arrival??=t;
+    const elapsed=t-arrival, step=reduced.matches?1:1-Math.pow(1-clamp(elapsed/.62,0,1),3);
+    const dt=clamp(t-previous,0,.1);previous=t;
+    const phrase=Math.sin(syllable*2.24-.6);
+    const beat=aria?phrase*(.24+.54*voice):Math.sin(elapsed*2.1);
+    const singing=aria&&!reduced.matches;
+    const leap=index===1||index===2 ? Math.max(0,beat)**3:0;
+    ctx.save();ctx.beginPath();ctx.rect(705,369,185,104);ctx.clip();
+    light(ctx,798,429,84+voice*13,'rgba(255,250,192,'+(.6+voice*.31)+')');
+    const options={time:t,rods:true,rodEnd:490,alpha:.98};
+    puppet(ctx,key,'partner',883-step*40,471,index===0?68:88,{...options,lean:-3-2*beat,reach:.36-.28*beat});
+    const x=719+step*34+leap*6,y=471-leap*8;
+    // Wrist and sleeve describe the sung phrase. Keep a short following motion
+    // after a pointer drag without applying it to the hands in live gameplay.
+    const wrist=aim?point(clamp((aim.x-x)*.7,14,36),-clamp((y-aim.y)*.93,36,78)):
+      singing?point(27+phrase*5+voice*7,-44-voice*16-phrase*5):point(28+5*beat,-51-10*beat);
+    lead=lead?blend(lead,wrist,1-Math.exp(-dt*(aim?29:12))):wrist;
+    const hand=point(x+lead.x,y+lead.y);
+    const actor=puppet(ctx,key,'hero',x,y,92,{...options,front:hand,lean:2+beat*3-voice*3,reach:.5+.45*beat});
+    if(actor&&index===1){
+      const r=actor.front;
+      const travel=Math.max(0,Math.sin(elapsed*2.46));
+      ctx.lineWidth=2.4;ctx.strokeStyle='#883311';ctx.beginPath();
+      ctx.ellipse(Math.min(815,r.x+travel*26),r.y-4-Math.sin(travel*Math.PI)*14,7.5,7,0,0,Math.PI*2);ctx.stroke();
+      ctx.lineWidth=1.3;ctx.strokeStyle='#ffc557';ctx.stroke();
+    }else if(actor&&index===2){
+      const r=actor.front,dx=16-14*beat;
+      const ends=[point(r.x-dx,r.y+29),point(r.x+dx,r.y-32)];
+      line(ctx,ends,'#863319',3.2);line(ctx,ends,'#ffb42c',1.3);
+    }
+    ctx.restore();
+  }
+  function reset(){role='';ready=false;}
+  return {draw,reset};
+}
+
+export function createMap({enter, sprite, img, puppet, completed = new Set(),programme=doors.map(d=>d.key)}) {
+  const preview=playbill(puppet);
+  const sequence=programme.map(name=>doors.findIndex(d=>d.key===name));
+  const cycleIndex=i=>(i+sequence.length)%sequence.length;
+  let ariaOn=false,arrow=0,previewHand=null;
+  let nowTime=0,pace=0,drift=0;const touches=[];
   let node=0, edge=-1, distance=0, moving=false, facing=1, phase=0;
-  let selected=0, hovered=-1, roadHover=null, target=null, plan=[];
-  let first=completed.size===0, keyboardFocus=false, roadLayer=null;
+  let selected=sequence[0], hovered=-1, roadHover=null, target=null, plan=[];
+  let keyboardFocus=false, roadLayer=null;
   let lastPos=stops[0], track=[], manualSign=1;
   const held=new Set();
   function position(){return node>=0 ? stops[node] : along(roads[edge],distance);}
   function arrive(index=0){
     let i=typeof index==='string'?doors.findIndex(d=>d.key===index):index;
     if(!Number.isInteger(i)||i<0||i>=doors.length)i=0;
-    node=i;edge=-1;distance=0;plan=[];target=null;moving=false;track=[];lastPos=stops[i];
+    touches.length=0;preview.reset();ariaOn=false;arrow=0;previewHand=null;
+    node=i;edge=-1;distance=0;pace=drift=0;plan=[];target=null;moving=false;track=[];lastPos=stops[i];
     selected=i;hovered=-1;roadHover=null;keyboardFocus=false;held.clear();
   }
   function route(to){
@@ -281,8 +238,12 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
     const dx=Number(has('ArrowRight')||has('KeyD'))-Number(has('ArrowLeft')||has('KeyA'));
     const dy=Number(has('ArrowDown')||has('KeyS'))-Number(has('ArrowUp')||has('KeyW'));
     const manual=dx!==0||dy!==0;
-    if(manual){plan=[];target=null;keyboardFocus=false;first=false;}
-    let budget=clamp(Number(dt)||0,0,.16)*235;
+    if(manual){plan=[];target=null;keyboardFocus=false;hovered=-1;roadHover=null;}
+    const h=clamp(Number(dt)||0,0,.16);
+    const remaining=plan.length===1?Math.abs(plan[0].distance-(node<0?distance:endOf(roads[plan[0].edge],node))):Infinity;
+    const speed=manual?235:plan.length?Math.min(235,Math.max(5,Math.sqrt(2*1450*remaining))):0;
+    pace+=clamp(speed-pace,-h*1800,h*1420);
+    let budget=h*pace;
     const was=position();
     for(let i=0;i<8&&budget>.001;i++){
       if(!manual&&!plan.length)break;
@@ -315,6 +276,7 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
       if(track.length>65)track.shift();
     }
     if(!plan.length)target=null;
+    drift+=((moving?pace/235:0)-drift)*(1-Math.exp(-h*19));
   }
   function previousFeet(now){
     let from=now, remaining=52;
@@ -327,18 +289,37 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
   }
   function open(i){
     if(i<0||i>=doors.length)return false;
-    selected=i;first=false;plan=[];target=null;held.clear();
+    selected=i;plan=[];target=null;held.clear();
     enter(doors[i].key);return true;
   }
+  // Centre stage is a playable preview. Direct landmark taps and the
+  // historic digit keys always refer to the fixed seven doors.
+  function resolve(x,y){
+    if(!ariaOn&&Math.abs(y-516)<34&&Math.abs(Math.abs(x-800)-132)<33)return {change:x>800?1:-1};
+    if((Math.abs(x-800)<174&&y>=321&&y<=490)||(Math.abs(x-800)<101&&Math.abs(y-516)<28))return {stage:true};
+    return hitTest(x,y);
+  }
+  function turn(dir){
+    selected=sequence[cycleIndex(sequence.indexOf(selected)+dir)];
+    keyboardFocus=true;hovered=-1;roadHover=null;plan=[];target=null;
+  }
+  function featured(){return ariaOn?5:hovered>=0?hovered:selected;}
+  function start(){return open(featured());}
   function press(x,y,button=0){
     if(button!==0 && button!=='left' && button!=='primary')return false;
-    const hit=hitTest(x,y);if(!hit)return false;
-    if(hit.door!==undefined)return open(hit.door);
-    first=false;route(hit.road);return true;
+    const hit=resolve(x,y);
+    if(hit?.change){turn(hit.change);return true;}
+    if(hit?.stage)return start();
+    if(hit?.door!==undefined)return open(hit.door);
+    if(hit?.road){route(hit.road);return true;}
+    brush(x,y);return false;
   }
   function hover(x,y){
-    const hit=hitTest(x,y);
-    hovered=hit?.door??-1;roadHover=hit?.road??null;
+    const hit=resolve(x,y);
+    hovered=hit?.door??-1;roadHover=hit?.road??null;arrow=hit?.change||0;
+    if(hit?.stage&&!reduced.matches) {
+      previewHand=point(clamp(x,710,891),clamp(y,375,464));
+    }else previewHand=null;
     return !!hit;
   }
   function key(code,down=true){
@@ -346,33 +327,41 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
     if(held.has(code))return true;
     held.add(code);
     if(code==='BracketLeft'||code==='BracketRight'){
-      selected=(selected+(code==='BracketLeft'?-1:1)+doors.length)%doors.length;
-      hovered=-1;roadHover=null;keyboardFocus=true;first=false;return true;
+      turn(code==='BracketLeft'?-1:1);return true;
     }
-    if(code==='Enter'||code==='NumpadEnter'||code==='Space'){
-      // A hovered sign is a mouse cue; keyboard selection stays independently reachable.
-      return open(keyboardFocus?selected:(node>=0&&node<doors.length?node:selected));
-    }
+    if(code==='Enter'||code==='NumpadEnter'||code==='Space')return start();
     const digit=/^(?:Digit|Numpad)?([1-7])$/.exec(code);
     if(digit)return open(Number(digit[1])-1);
     return ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS'].includes(code);
   }
-  function draw(ctx,time=0,compact=false){
+  function brush(x,y){
+    const last=touches.at(-1);
+    if(reduced.matches||last&&nowTime-last.time<.04)return;
+    touches.push({x,y,time:nowTime});
+    if(touches.length>28)touches.shift();
+  }
+  let myMask=null;
+  function setButterfly(value){myMask=Number.isInteger(value)&&value>=0&&value<=127?value:null;}
+  function draw(ctx,time=0,aria=false,viewing=false,syllable=0,voice=0){
+    if(reduced.matches)time=syllable=voice=0;
+    nowTime=time;
+    while(touches.length&&time-touches[0].time>1.18)touches.shift();
     ctx.save();
     const paper=img('map');
     if(paper)ctx.drawImage(paper,0,0,1600,900);
+    ariaOn=aria;
+    const focus=featured();
+    if(!reduced.matches)breathe(ctx,time,viewing?-1:focus,moving?facing:0,touches);
+    if(viewing){ctx.restore();return;}
+    if(myMask!==null){
+      butterfly(ctx,1111+27*Math.sin(.93*time),609+13*Math.cos(time*1.76),.108,myMask,
+        {beat:.8+.2*Math.cos(6*time),tilt:-.35+.2*Math.sin(time*1.7)});
+    }
     if(!roadLayer){
       roadLayer=document.createElement('canvas');roadLayer.width=1600;roadLayer.height=900;
       paintRoads(roadLayer.getContext('2d'));
     }
-    ctx.drawImage(roadLayer,0,0);
-    for(const d of doors){
-      if(!completed.has(d.key))continue;
-      const glow=ctx.createRadialGradient(d.cx,d.cy,12,d.cx,d.cy,d.rx*.8);
-      glow.addColorStop(0,'rgba(255,222,129,.25)');
-      glow.addColorStop(1,'rgba(255,208,115,0)');
-      ctx.fillStyle=glow;ctx.fillRect(d.cx-d.rx,d.cy-d.rx,d.rx*2,d.rx*2);
-    }
+    ctx.save();ctx.globalAlpha=moving||roadHover?1:0;ctx.drawImage(roadLayer,0,0);ctx.restore();
     const mark=target||roadHover;
     if(mark){
       const t=(Math.sin(time*3)+1)*.5;
@@ -380,11 +369,34 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
       ctx.strokeStyle='rgba(83,59,35,.8)';ctx.lineWidth=3;ctx.stroke();
       ctx.strokeStyle='#ffdc8a';ctx.lineWidth=1.4;ctx.stroke();
     }
-    const active=hovered>=0?hovered:(keyboardFocus||first||node>=0&&node<doors.length?selected:-1);
-    const drawSign=compact?compactSign:sign;
-    for(let i=0;i<doors.length;i++) if(i!==active)drawSign(ctx,i,time,false,completed.has(doors[i].key));
-    const p=position(), back=previousFeet(p), swing=moving?Math.sin(phase):0;
+    // Put the title in the sky, so the puppets can stay on stage from launch.
+    ctx.save();
+    ctx.translate(800,121);ctx.scale(1.76,.76);
+    const wash=ctx.createRadialGradient(0,0,8,0,0,133);
+    wash.addColorStop(0,'#ffeac5fa');wash.addColorStop(.36,'#ffebc9de');wash.addColorStop(1,'#ffeac100');
+    ctx.fillStyle=wash;ctx.fillRect(-140,-140,280,280);
+    ctx.restore();
+    ctx.drawImage(img('map-title'),698,86,201,67);
+    seal(ctx,902,146,'光',19);
+    stageLamps(ctx,time,voice);
+    preview.draw(ctx,focus,time,aria,previewHand,syllable,voice);
+    const label=signName(doors[focus].name);
+    plaque(ctx,800,516,isEn()?195:174,label,isEn(),true);
+    if(!aria){selector(ctx,-1,arrow===-1);selector(ctx,1,arrow===1);}
+    for(let i=0;i<doors.length;i++){
+      const d=doors[i];
+      landmark(ctx,i,d.x,d.y,time,focus===i,completed.has(d.key));
+    }
+    if(hovered>=0&&ariaOn&&hovered!==5){
+      const d=doors[hovered], text=signName(d.name);
+      const w=isEn()?Math.min(220,13*text.length+24):text.length*24+37;
+      plaque(ctx,d.x,d.y-65,w,text,isEn());
+    }
+    const p=position(), back=previousFeet(p), swing=drift*Math.sin(phase);
     const mirror=facing<0;
+    ctx.save();ctx.imageSmoothingQuality='high';
+    light(ctx,p.x-20*facing,p.y-30,77,'rgba(255,207,104,.82)');
+    ctx.shadowColor='#261405';ctx.shadowBlur=3;ctx.shadowOffsetY=2;
     for(const [at,w] of [[p,21],[back,28]]){
       ctx.beginPath();ctx.ellipse(at.x,at.y+1,w,3,0,0,Math.PI*2);
       ctx.fillStyle='rgba(53,41,31,.26)';ctx.fill();
@@ -392,16 +404,14 @@ export function createMap({enter, sprite, img, completed = new Set()}) {
     const donkey=()=>sprite(ctx,'npc-donkey',back.x,back.y-Math.abs(swing)*.9,47,mirror,-swing*.027,1);
     const porter=()=>sprite(ctx,'npc-porter',p.x,p.y-Math.abs(swing)*1.7,75,mirror,swing*.023,1);
     if(back.y>p.y){porter();donkey();}else{donkey();porter();}
-    if(active>=0){
-      drawSign(ctx,active,time,true,completed.has(doors[active].key),keyboardFocus&&hovered<0);
-    }
+    ctx.restore();
     ctx.restore();
   }
   function getState(){
     const p=position(), door=doors[selected];
-    return {selected,hovered,docked:node>=0&&node<doors.length?node:-1,key:door.key,selection:point(door.x,door.y),
+    return {selected,hovered,docked:node>=0&&node<doors.length?node:-1,key:door.key,selection:point(door.x,door.y),featured:doors[featured()].key,
       moving: moving||plan.length>0, position:point(p.x,p.y), target:target?{...target}:null,
       completed:doors.filter(d=>completed.has(d.key)).map(d=>d.key), keyboardFocus};
   }
-  return {draw,update,press,hover,key,arrive,getState};
+  return {draw,update,press,hover,key,arrive,start,brush,getState,setButterfly};
 }

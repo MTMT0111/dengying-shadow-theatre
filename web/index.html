@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#33251d">
+  <meta name="theme-color" content="#0e2729">
   <meta name="description" content="在山水戏图选一折，用触屏或键盘亲手演一场皮影戏。">
   <title>灯影录 · 万象戏匣</title>
   <link rel="icon" href="./deng.svg" type="image/svg+xml">
@@ -11,35 +11,77 @@
   <link rel="preload" as="font" href="./assets/fonts/theatre-kai.woff" type="font/woff" crossorigin>
   <link rel="stylesheet" href="./stage.css">
   <link rel="stylesheet" href="./lang.css">
+  <link rel="stylesheet" href="./lantern.css">
+  <link rel="stylesheet" href="./bill.css">
+  <link rel="stylesheet" href="./verse-mobile.css">
+  <link rel="stylesheet" href="./touch.css">
+  <link rel="stylesheet" href="./after-show.css">
 </head>
 <body>
 <main id="stage" data-mode="loading">
-  <canvas id="screen" width="1600" height="900" aria-label="皮影戏幕。数字一到七选戏。文戏点选或用方向键、回车应答，西厢点击琴弦。武戏方向键或 WASD 移动，J 普攻、K 使招、L 闪身。P 或 Esc 暂停，退格请求回图。" tabindex="0"></canvas>
+  <canvas id="screen" width="1600" height="900" aria-label="皮影戏幕。数字一到七选戏。文戏点选或用方向键、回车应答，西厢点击琴弦。梁祝点剪蝶翼、拖蝶送别。武家坡操袖听唱。武戏方向键或 WASD 移动，J 普攻、K 使招、L 闪身。P 或 Esc 暂停，退格请求回图。" tabindex="0"></canvas>
   <div id="loading" role="status" aria-label="正在展开画幕">
     <div id="loadInk" aria-hidden="true"></div><progress id="loadBar" max="1" value="0"></progress>
-    <button id="retry" hidden>重新展开</button>
+    <div class="retry-options">
+      <button id="retry" hidden>重新展开</button>
+      <button id="backFromLoad" hidden>回戏图</button>
+    </div>
   </div>
   <aside id="themePlaque" class="theme-plaque" aria-label="本届主题：光">
     <span class="theme-seal" aria-hidden="true">光</span>
-    <span class="theme-copy">
+    <span class="theme-copy sr">
       <strong>主题 · 光 <span lang="en">LIGHT</span></strong>
       <span>灯一亮，戏就开场。光在，影才有戏。</span>
     </span>
+    <span id="sealCount"></span>
   </aside>
   <section id="mapActions" class="map-actions" aria-label="山水戏图" hidden>
-    <p id="mapIntro" class="map-intro">点戏台入戏，左右拖动看其他戏台</p>
+    <p id="mapIntro" class="sr">按左右方括号换戏，回车开演。数字一到七可直接选戏。</p>
     <div class="map-buttons">
-      <button id="startFirst" type="button">从借火渡开演</button>
-      <button id="selectPlay" type="button" aria-haspopup="dialog" aria-controls="rest">选戏</button>
-      <button class="lang-toggle" data-no-i18n type="button" aria-label="Switch to English" aria-pressed="false">EN</button>
-      <span id="sealCount"></span>
+      <button id="selectPlay" type="button" aria-haspopup="dialog" aria-controls="rest">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <path fill="#b13f27" d="M3 15Q20 -2 37 15L29 23Q20 16 11 23Z"/>
+          <path d="M3 15Q20 -2 37 15L29 23Q20 16 11 23ZM6 16Q20 3 34 16M3 15L22 34M37 15L18 34M20 7V32M12 10L20 31L28 10"/>
+          <circle cx="20" cy="31" r="2" fill="#ffe0a4"/>
+        </svg><span class="sr">选戏</span>
+      </button>
+      <button id="startFirst" type="button">
+        <svg viewBox="0 0 176 66" aria-hidden="true">
+          <defs><linearGradient id="cinnabar" x2="0" y2="1"><stop stop-color="#c84827"/><stop offset=".6" stop-color="#9d2919"/><stop offset="1" stop-color="#781815"/></linearGradient></defs>
+          <path fill="url(#cinnabar)" stroke="#5b261c" stroke-width="2" d="M25 4H151Q151 15 164 15Q164 27 174 33Q164 39 164 51Q151 51 151 62H25Q25 51 12 51Q12 39 2 33Q12 27 12 15Q25 15 25 4Z"/>
+          <g fill="none" stroke="#ffda8d" stroke-width="1.35">
+            <path d="M28 7H148Q149 17 161 18Q162 27 169 33Q162 39 161 48Q149 49 148 59H28Q27 49 15 48Q14 39 7 33Q14 27 15 18Q27 17 28 7Z"/>
+            <path opacity=".75" stroke-width=".8" d="M29 11H147M29 55H147"/>
+            <path id="cloudCorner" d="M14 33H35Q41 33 41 28C41 21 31 22 32 27Q32 30 36 29M24 30C20 27 24 23 28 25M17 36Q28 34 31 38C37 46 42 38 38 36M43 31Q48 34 51 30M24 42H30"/>
+            <use href="#cloudCorner" transform="translate(176 0) scale(-1 1)"/>
+          </g>
+        </svg><span>开演</span>
+      </button>
+      <button id="hearAria" type="button" aria-pressed="false">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M10 26V10L30 5V21M10 15L30 10" stroke-width="2.3"/>
+          <path d="M10 10L30 5V10L10 15Z" fill="#b13f27"/>
+          <ellipse cx="7" cy="27" rx="4.8" ry="3.5" transform="rotate(-28 7 27)" fill="currentColor"/>
+          <ellipse cx="27" cy="22" rx="4.8" ry="3.5" transform="rotate(-28 27 22)" fill="currentColor"/>
+          <path d="M14 30Q20 32 24 29M13 34Q24 39 35 28" stroke-width="1.45"/>
+        </svg><span class="sr" id="ariaLabel">听戏</span>
+      </button>
     </div>
   </section>
   <div class="stage-actions" id="stageActions" hidden>
+    <button id="viewArt" type="button" aria-label="赏画" aria-keyshortcuts="V" title="赏画 · V" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M4 17l5-8 4 6 3-4 4 6z"/><circle cx="14" cy="8" r="1.2"/></svg>
+    </button>
     <button class="lang-toggle" data-no-i18n type="button" aria-label="Switch to English" aria-pressed="false">EN</button>
-    <button id="mute" type="button" aria-pressed="false" aria-keyshortcuts="M" title="静音 · M">静音</button>
-    <button id="soundSettings" type="button" aria-haspopup="dialog" aria-controls="audioDialog" aria-keyshortcuts="O" title="声音设置 · O">声音设置</button>
-    <button id="menuToggle" type="button" aria-label="暂停菜单" aria-haspopup="dialog" aria-expanded="false" title="暂停 · Esc / P">歇场</button>
+    <button id="mute" type="button" aria-label="静音" aria-pressed="false" aria-keyshortcuts="M" title="静音 · M">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="ring" d="M16 8q3 4 0 8M19 5q6 7 0 14"/><path class="silent" d="m16 9 6 6m0-6-6 6"/></svg>
+    </button>
+    <button id="soundSettings" type="button" aria-label="声音设置" aria-haspopup="dialog" aria-controls="audioDialog" aria-keyshortcuts="O" title="声音设置 · O">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.5"/><circle cx="14" cy="17" r="2.5"/></svg>
+    </button>
+    <button id="menuToggle" type="button" aria-label="暂停菜单" aria-haspopup="dialog" aria-expanded="false" title="暂停 · Esc / P">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke-width="3.4"/></svg>
+    </button>
   </div>
   <p id="touchObjective" class="touch-objective" hidden></p>
   <div id="mobilePanel" class="mobile-panel" role="group" aria-label="戏台操作" hidden>
@@ -56,22 +98,45 @@
     </div>
   </div>
   <div id="touchControls" class="touch-controls" role="group" aria-label="触屏操纵" hidden>
-    <div>
-      <button type="button" data-code="ArrowLeft" aria-label="向左">‹</button>
-      <button type="button" data-code="ArrowRight" aria-label="向右">›</button>
+    <div class="vitals">
+      <progress class="vitality" max="100" value="100"></progress>
+      <progress class="boss-vitality" max="100" value="100" hidden></progress>
     </div>
-    <div>
-      <button type="button" data-code="ArrowUp" data-for="battle ferry" aria-label="向上或跳跃">↑</button>
-      <button type="button" data-code="ArrowDown" data-for="battle ferry" aria-label="向下或格挡">↓</button>
-      <button type="button" data-code="KeyJ">演</button>
-      <button type="button" data-code="KeyK" data-for="battle" aria-label="使出招式">招</button>
-      <button type="button" data-code="KeyL" data-for="battle" aria-label="闪身">闪</button>
+    <div class="steer" role="group">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="44"/>
+        <path d="M43 21 50 14 57 21 M43 79 50 86 57 79 M21 43 14 50 21 57 M79 43 86 50 79 57"/>
+      </svg>
+      <i></i>
+    </div>
+    <div class="moves">
+      <button type="button" data-code="KeyJ">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path class="strike" d="m10 18 13-13 6-2-2 6-13 13 M6 15l11 11 M5 23l4 4 M3 29l8-8 M4 10Q10 4 16 3"/>
+          <path class="hand" d="M11 27 4 16Q3 11 8 14l4 4V6a2 2 0 0 1 4 0v9-5a2 2 0 0 1 4 0v6-4a2 2 0 0 1 4 0v5-3a2 2 0 0 1 4 0v6q0 4-4 7z"/>
+          <path class="paddle" d="m10 22 16-18m-3-1 4 4M3 26l6-9 6 5-9 7z M17 28q2-2 5 0t6 0"/>
+        </svg>
+      </button>
+      <button type="button" data-code="KeyK" data-for="battle">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 3c-1 7-8 7-7 15l-4-4C1 33 31 33 27 13c-1 2-2 3-5 4 2-5-1-11-6-14Z M16 16c0 3-9 9 0 12 8-1 3-10 0-12Z"/>
+        </svg>
+      </button>
+      <button type="button" data-code="KeyL" data-for="battle">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 19h8m-5-6h10M12 6l8 10-10 10M21 6l8 10-10 10"/></svg>
+      </button>
     </div>
   </div>
   <div id="curtainCall" class="curtain-call" hidden>
     <section class="curtain-paper" aria-labelledby="curtainTitle">
       <h2 id="curtainTitle" tabindex="-1"></h2>
       <p id="curtainProgress"></p>
+      <div class="takeaway">
+        <button id="allPlays" hidden>七折同台</button>
+        <button id="studioOpen">幕后操偶</button>
+        <button id="saveStill">留影</button>
+        <button id="printWings" hidden>印蝶笺</button>
+      </div>
       <div class="curtain-buttons">
         <button id="nextPlay" type="button">下一折</button>
         <button id="returnMap" type="button">回戏图</button>
@@ -103,6 +168,21 @@
     <form method="dialog"><button id="closeSoundSettings">完成</button></form>
   </dialog>
 </main>
+<dialog id="studio" aria-labelledby="studioHeading" data-no-i18n>
+  <canvas id="workbench" width="1440" height="810" tabindex="0"></canvas>
+  <div class="studio-top"><h2 id="studioHeading"></h2><button id="folioOpen" aria-expanded="false" aria-controls="folio"></button><button id="studioClose">×</button></div>
+  <div id="folio" hidden><h3></h3><p></p><p></p><small></small></div>
+  <div class="studio-bottom">
+    <p id="studioNote"></p>
+    <div><button id="mirrorRod"></button><button id="swapLight"></button><button id="filmRod"></button><button id="photoRod"></button></div>
+    <a id="takeFilm" hidden></a>
+  </div>
+</dialog>
+<dialog id="finalScroll" data-no-i18n>
+  <canvas width="2560" height="1440"></canvas>
+  <p></p><div><button>返回</button><button>收藏长卷</button></div>
+</dialog>
+<article id="cutSheet" data-no-i18n></article>
 <script type="module" src="./host.js"></script>
 </body>
 </html>

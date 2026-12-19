@@ -1,0 +1,147 @@
+/* A pair of thumb zones for action scenes. The gap passes touches to the painting. */
+#touchControls {
+  --base:clamp(90px,26vmin,124px);
+  --hit:clamp(46px,13.8vmin,66px);
+  --space:clamp(9px,3.4vmin,24px);
+  position:absolute;inset:0;display:block;padding:0;pointer-events:none;
+  color:#fff0be;touch-action:none;-webkit-touch-callout:none;
+}
+#touchControls .steer,#touchControls .moves {
+  position:absolute;bottom:max(env(safe-area-inset-bottom),var(--space));padding:0;
+  width:var(--base);height:var(--base);display:grid;place-items:center;
+}
+#touchControls .steer {
+  left:max(env(safe-area-inset-left),var(--space));
+  touch-action:none;pointer-events:auto;border-radius:50%;
+  background:radial-gradient(circle,#152c28ad 0%,#172a23a8 63%,transparent 64%);
+}
+#touchControls svg {
+  fill:none;stroke:currentColor;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round;
+  pointer-events:none;display:block;
+}
+#touchControls .steer svg {position:absolute;inset:0;width:100%;height:100%}
+#touchControls .steer circle {stroke-width:1.3;opacity:.5}
+#touchControls .steer i {
+  width:38%;aspect-ratio:1;border-radius:50%;pointer-events:none;position:absolute;
+  background:radial-gradient(circle at 40% 30%,#fff2c9,#d1aa68 88%);
+  box-shadow:0 2px 7px #1b120ba1,inset 0 0 0 2px #fff2cc91;
+}
+#touchControls .steer.guard circle {stroke:#ffcf51;stroke-width:3;opacity:1}
+#touchControls .steer.active i {background:#fff4d1}
+#touchControls .moves {right:max(env(safe-area-inset-right),var(--space));width:calc(var(--hit)*2.38);height:calc(var(--hit)*2.27)}
+#touchControls .moves button[data-code] {
+  position:absolute;right:0;bottom:0;display:grid;place-items:center;pointer-events:auto;
+  min-width:0;min-height:0;width:var(--hit);height:var(--hit);padding:0;
+  border:1.4px solid #ffdc99c2;background:#122e2ad1;color:#ffe6aa;
+  border-radius:50%;box-shadow:0 2px 6px #160b0666;
+}
+#touchControls .moves button[data-code=KeyJ] {
+  background:radial-gradient(ellipse at center,#ad4227ef,#782313eb);
+  width:calc(var(--hit)*1.23);height:calc(var(--hit)*1.23);
+  color:#ffefc5;
+}
+#touchControls .moves button[data-code=KeyL]{right:calc(var(--hit)*1.36)}
+#touchControls .moves button[data-code=KeyK]{bottom:calc(var(--hit)*1.32)}
+#touchControls[data-controls=ferry] .moves button[data-for]{display:none}
+#touchControls .moves svg{width:54%;height:54%}
+#touchControls .moves svg path:is(.strike,.hand,.paddle){display:none}
+#touchControls [data-icon=strike] svg path.strike,#touchControls [data-icon=paddle] svg path.paddle,
+#touchControls [data-icon=hand] svg path.hand{display:block}
+#touchControls .moves button.lit {box-shadow:0 0 14px #f7b749,inset 0 0 5px #ffdc78}
+#touchControls .moves button.cooling{color:#b5b5a4;border-color:#d9be885c;background:#13231fcc}
+#touchControls .moves button.held {transform:scale(.92);color:#fff;background:#b54d27}
+#touchControls .vitals{display:none}
+@media (pointer:coarse) {
+  #stage[data-mode=play] #stageActions button:not(#menuToggle),
+  #stage[data-mode=map] #stageActions button:not(#menuToggle,#viewArt) {display:none}
+  #stage[data-mode=play] #stageActions {z-index:1;
+    top:max(7px,env(safe-area-inset-top));right:max(9px,env(safe-area-inset-right));
+  }
+  #stage[data-mode=play] #menuToggle{
+    width:44px;height:44px;border:0;background:#10241eb0;box-shadow:none;color:#ffedc3;
+  }
+  #stage[data-mode=play] #touchObjective{
+    top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:calc(100vw - 124px);
+    font-size:17px;text-shadow:0 1px 4px #1e140e;text-align:center;
+    color:#fff2cd;background:#1a231ed4;border-radius:18px;border:0;clip-path:none;
+    min-height:0;padding:5px 15px;box-shadow:none;
+  }
+  #rest,#curtainCall{z-index:2}
+  #rest[data-view=main] .pause-actions:has(.extra-tool){grid-template-columns:1fr 1fr}
+  #rest[data-view=main] .pause-actions:has(.extra-tool) button:not(.extra-tool){grid-column:1/-1}
+  #rest[data-view=main] .pause-actions .extra-tool{font:16px Georgia,var(--kai)}
+  #stage * {-webkit-tap-highlight-color:transparent}
+}
+@media (pointer:coarse) and (orientation:portrait) {
+  #touchControls[data-controls=battle] .vitals {
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:20px;
+    position:absolute;top:calc(max(7px,env(safe-area-inset-top)) + 17px);left:max(20px,env(safe-area-inset-left));right:max(74px,calc(env(safe-area-inset-right) + 58px));
+  }
+  #touchControls .vitals progress {
+    appearance:none;-webkit-appearance:none;display:block;height:9px;width:46%;min-width:0;
+    background:#201614a8;border:1px solid #e3c690aa;overflow:hidden;border-radius:8px;
+  }
+  #touchControls .vitals progress::-webkit-progress-bar{background:transparent}
+  #touchControls .vitals progress::-webkit-progress-value{background:linear-gradient(90deg,#dfa446,#ffeb9f)}
+  #touchControls .vitals progress::-moz-progress-bar{background:#ffdf87}
+  #touchControls .vitals .boss-vitality {transform:scaleX(-1)}
+  #touchControls .vitals .boss-vitality::-webkit-progress-value{background:#eb7051}
+  #touchControls .vitals .boss-vitality::-moz-progress-bar{background:#eb7051}
+  #touchControls .steer,#touchControls .moves {bottom:max(4dvh,env(safe-area-inset-bottom))}
+  #stage[data-mode=play] #touchObjective{top:calc(max(7px,env(safe-area-inset-top)) + 7px)}
+  #mobilePanel:is([data-kind=menu],[data-kind=rhythm]) :is(.mobile-input,.mobile-copy) {
+    border:0;box-shadow:none;background:transparent;padding:6px;
+  }
+  #mobilePanel:is([data-kind=menu],[data-kind=rhythm]) .mobile-copy{
+    top:max(14px,env(safe-area-inset-top));right:56px;text-shadow:0 1px 4px #211312;
+  }
+  #mobilePanel:is([data-kind=menu],[data-kind=rhythm]) .mobile-title {font-size:16px;color:#efbb79}
+  #mobilePanel:is([data-kind=menu],[data-kind=rhythm]) button{
+    min-height:46px;border:0;border-radius:6px;box-shadow:none;background:#17332e;color:#ffe7b2;
+  }
+  #mobilePanel[data-kind=rhythm] button[data-lane]{background:#f1dfb9;color:#4e3424}
+  #mobilePanel[data-kind=rhythm] button:is(.active,:active,[data-action=duet]){background:#963d25;color:#fff1ca}
+  #mobilePanel[data-kind=rhythm] .mobile-buttons:has([data-action=play]){grid-template-columns:repeat(10,minmax(0,1fr))}
+  #mobilePanel[data-kind=rhythm] .mobile-buttons:has([data-action=play]) [data-lane]{grid-column:span 2}
+  #mobilePanel[data-kind=rhythm] .mobile-buttons:has([data-action=play]) button:not([data-lane]){grid-column:span 5}
+  #mobilePanel[data-kind=dialogue]::before{
+    content:"";position:absolute;inset:0 0 auto;height:30dvh;
+    background:linear-gradient(to bottom,#100d0ab5 0%,#18140e85 60%,transparent);
+  }
+  #mobilePanel[data-kind=dialogue] .mobile-copy {
+    border:none;box-shadow:none;background:transparent;color:#ffefd1;
+    top:max(10px,env(safe-area-inset-top));padding:10px 50px 8px 10px;
+    max-height:calc(24dvh - 8px);font-size:18px;line-height:1.55;
+    text-shadow:0 1px 4px #130a06;
+  }
+  #mobilePanel[data-kind=dialogue] button[data-action=leave]:last-child:nth-child(odd){grid-column:1/-1}
+  #mobilePanel[data-kind=dialogue] .mobile-title {font-size:16px;color:#f4c076}
+  #mobilePanel[data-kind=dialogue] .mobile-input {
+    padding:6px max(2vw,5px);border:none;box-shadow:none;background:transparent;
+    bottom:max(2dvh,env(safe-area-inset-bottom));max-height:32dvh;
+  }
+  #mobilePanel[data-kind=dialogue] .mobile-buttons {grid-template-columns:1fr 1fr;gap:8px}
+  #mobilePanel[data-kind=dialogue] button {font-size:17px;border:none;border-radius:6px;background:#f1dfb9;color:#4a271b;text-align:center}
+  #mobilePanel[data-kind=dialogue] button:is([data-action=next],[data-action=resume]) {
+    grid-column:1/-1;background:#933a26;color:#fff0d2;min-height:48px;
+  }
+  #mobilePanel:is([data-kind=dialogue],[data-kind=paired],[data-kind=verse]) button:is([data-action=previous],[data-action=leave]) {
+    border:none;background:transparent;color:#ffe2ae;min-height:44px;font:24px Georgia,serif;
+  }
+}
+@media (pointer:coarse) and (orientation:landscape) {
+  #touchControls{--space:clamp(6px,2.3vmin,16px);--hit:clamp(44px,12.4vmin,60px)}
+  #touchControls .steer:not(.active),#touchControls .moves button:not(.held){opacity:.84}
+  #rest[data-view=main] .pause-actions:has(.extra-tool) button:not(.extra-tool){grid-column:auto}
+  #rest[data-view=main] .pause-actions:has(.extra-tool) button:first-child{grid-column:1/-1}
+}
+@media (pointer:coarse) and (orientation:portrait) and (max-height:680px){
+  .lang-en #mobilePanel[data-kind=dialogue] .mobile-copy {
+    font:15px/1.27 Georgia,serif;padding:3px 40px 5px 6px;
+  }
+  .lang-en #mobilePanel[data-kind=dialogue] .mobile-title {font-size:15px}
+  #mobilePanel[data-kind=dialogue] .mobile-input {bottom:max(4px,env(safe-area-inset-bottom))}
+  #mobilePanel[data-kind=dialogue] .mobile-buttons {gap:4px}
+  #touchControls{--space:6px;--base:92px;--hit:44px}
+  #touchControls .steer,#touchControls .moves{bottom:max(6px,env(safe-area-inset-bottom))}
+}

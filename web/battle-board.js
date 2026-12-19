@@ -1,14 +1,43 @@
-import {clamp,line,oval,path,curve,light,glint,cream,gold,ink,jade,red} from './theatre-ink.js';
+import {clamp,line,oval,path,curve,light,glint,stick,cream,gold,jade,red} from './theatre-ink.js';
+import {floor} from './theatre-base.js';
 import {chargeEnd} from './battle-foes.js';
+import {L,isEn} from './lang.js';
+import {englishFont} from './english.js';
 
 const bronze='#65442d', brass='#e0bf83', riverWax='#86c6ae', cinnabar='#df8263';
 const combatInk={hurt:'#ffc0aa',guard:'#b3eed8','armour-break':'#ffdf98'};
 const skillInkTone={charging:'#ecd6ac',cooldown:'#ead2bd',ready:'#b3eed8'};
-function calligraphy(c,text,x,y,size,align='center',colour='#fff0c9'){
-  c.save();c.font=size+'px "Theatre Kai", KaiTi, STKaiti, "Songti SC", serif';
+function calligraphy(c,text,x,y,size,align='center',colour='#fff0c9',limit=1600){
+  c.save();c.font=size+'px '+(isEn()?englishFont:'"Theatre Kai", KaiTi, STKaiti, "Songti SC", serif');
   c.textAlign=align;c.textBaseline='middle';c.lineJoin='round';
-  c.strokeStyle='#33271ddd';c.lineWidth=Math.max(2,size*.11);c.strokeText(text,x,y);
-  c.fillStyle=colour;c.fillText(text,x,y);c.restore();
+  const label=L(text);
+  c.strokeStyle='#211712ab';c.lineWidth=Math.max(1.8,size*.086);c.strokeText(label,x,y,limit);
+  c.fillStyle=colour;c.fillText(label,x,y,limit);
+  const width=Math.min(limit,c.measureText(label).width);c.restore();
+  return width;
+}
+
+// A cut paper corner, repeated at the ends of the painted lacquer tablets.
+let paperLeaf;
+function petal(c,x,y,dir){
+  c.save();c.translate(x,y);c.scale(dir,1);
+  paperLeaf??=new Path2D('M0 0 Q5 -8 14 0 Q5 8 0 0 Z M4 0 Q7 -3 11 0 Q7 3 4 0 Z');
+  c.fillStyle=brass;
+  for(const a of [-.78,0,.78]){
+    c.save();c.rotate(a);c.fill(paperLeaf,'evenodd');c.restore();
+  }
+  c.restore();
+}
+function tablet(c,x,y,w,h,warm=false){
+  const wash=c.createLinearGradient(0,y,0,y+h);
+  wash.addColorStop(0,warm?'#64291fee':'#20433eef');
+  wash.addColorStop(1,warm?'#391f1cf0':'#102826eb');
+  const rim=(d,fill,stroke)=>{
+    const a=x+d,z=x+w-d,t=y+d,v=y+h-d,s=14-d*.5;
+    path(c,[[a+s,t],[z-s,t],[z,t+s],[z,v-s],[z-s,v],[a+s,v],[a,v-s],[a,t+s]],fill,stroke,1.2);
+  };
+  rim(0,wash,'#bb8f57');rim(5,null,'#eac88365');
+  for(const dir of [-1,1])petal(c,dir===1?x+8:x+w-8,y+h/2,dir);
 }
 
 // A tapered length of dyed silk. Both the full thread and its empty tail remain visible on the set.
@@ -87,53 +116,155 @@ function bossCord(c,e,x,y,width){
   for(let j=0;j<3;j++)oval(c,-body+(j-1)*4.3,j===1?-3:2.2,1.75,1.85,j<=e.form?'#f5d196':'#92725b');
   c.restore();
 }
-export function hud(c,b){
-  let left=0,right=1600,bottom=900;
-  if(typeof window!=='undefined'){
-    const rect=c.canvas?.getBoundingClientRect?.();
-    if(rect?.width>0&&rect.height>0){
-      left=clamp(-rect.left*1600/rect.width,0,1600);
-      right=clamp((window.innerWidth-rect.left)*1600/rect.width,left,1600);
-      bottom=clamp((window.innerHeight-rect.top)*900/rect.height,0,900);
+function heroTablet(c,b,x,y){
+  c.save();c.translate(x,y);
+  const fighting=b.outcome==='active'&&!b.open;
+  const h=fighting?82:64;
+  tablet(c,0,-h/2,338,h);
+  const barY=fighting?8:12;
+  c.save();c.translate(49,barY-4);c.scale(1.22,1.22);
+  heroCord(c,b,0,0,205);c.restore();
+  calligraphy(c,'气血 '+b.hp+' / '+b.maxHp,72,barY-24,20,'left',b.hp<=25?'#ffb795':cream,170);
+  if(fighting){
+    const summary='K  '+b.skillBadge;
+    calligraphy(c,summary,72,barY+14,19,'left',skillInkTone[b.skillState],174);
+    const delay=b.dodgeCD>0;
+    const mode='L  '+(isEn()?'Dodge':'闪');
+    calligraphy(c,mode+(delay?'  '+Math.ceil(b.dodgeCD):''),304,barY-24,19,'right',delay?'#d0b59c':'#b9e3cc',94);
+    const cleared=b.foes.length-b.alive().length;
+    for(let i=0;i<b.foes.length;i++){
+      const lit=i<cleared;
+      oval(c,295-i*14,barY+14,4.4,4.4,lit?brass:'#153b37',brass,1.4);
     }
   }
-  const span=right-left,inset=Math.min(79,span*.075),y=bottom-65;
-  const width=Math.min(188,span*.30);
-  heroCord(c,b,left+inset,y,width);
-  calligraphy(c,'气血　'+b.hp+' / '+b.maxHp,left+inset+15,y-21,19,'left');
-  const canFight=b.outcome==='active'&&!b.open, center=(left+right)/2;
-  if(canFight)calligraphy(c,'K '+b.skillLabel,left+inset+15,y+24,20,'left',skillInkTone[b.skillState]);
-  if(canFight&&b.skillHint)calligraphy(c,b.skillHint,center,y+29,22);
-  const notice=b.combatNotice;
-  if(notice)calligraphy(c,notice.text,center,y-42,30,'center',combatInk[notice.kind]);
+  c.restore();
+}
+function bossTablet(c,boss,x,y){
+  c.save();c.translate(x,y);
+  tablet(c,0,-44,378,88,true);
+  calligraphy(c,boss.name,34,-16,21,'left',cream,204);
+  calligraphy(c,boss.hp+' / '+boss.max,341,-16,21,'right',cream,97);
+  bossCord(c,boss,323,10,286);
+  if(boss.guard){
+    for(let j=0;j<3;j++){
+      const xx=312-j*16;
+      path(c,[[xx-5,24],[xx,21],[xx+5,24],[xx+4,30],[xx,34],[xx-4,30]],
+        j<boss.guard?brass:'#57483a',bronze,1.2);
+    }
+  }
+  c.restore();
+}
+function caption(c,text,y,size,colour,width){
+  const mask=c.createLinearGradient(800-width*.7,0,800+width*.7,0);
+  mask.addColorStop(0,'#131a1900');mask.addColorStop(.34,'#131a199e');
+  mask.addColorStop(.66,'#131a199e');mask.addColorStop(1,'#131a1900');
+  oval(c,800,y,width*.7,size*1.04,mask);
+  const span=calligraphy(c,text,800,y,size,'center',colour,width);
+  for(const dir of [-1,1]){
+    const x=800+dir*(span/2+19);
+    glint(c,x,y,3.7,brass);
+    curve(c,[x+dir*8,y],[x+dir*26,y-7],[x+dir*36,y+5],[x+dir*56,y-2],brass,1.4);
+  }
+}
+const coarse=()=>typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
+function touchHud(c,b){
+  if(b.outcome!=='active'||b.transition)return;
+  // A held finger covers the target itself. Let a small ring above it fill
+  // until the cast, and leave a quick tap completely clear.
+  const charge=b.castProgress;
+  if(charge>.2&&b.skillState==='ready'){
+    const e=b.heldTarget,x=b.screen(e.x),y=e.y-(e.h||30)-61;
+    oval(c,x,y,20,20,'#23160c9c',bronze,2);
+    arc(c,x,y,18,-Math.PI/2,Math.PI*(2*charge-.5),cream,4);
+    glint(c,x,y,6,cream);
+  }
+  // The portrait readout lives outside the set. On landscape keep only the
+  // two silk cords, clear of the pause button and both thumb controls.
+  if(matchMedia('(orientation:portrait)').matches)return;
   const boss=b.boss;
+  c.save();c.translate(82,74);c.scale(1.97,1.97);
+  heroCord(c,b,0,0,175);
   if(boss){
-    bossCord(c,boss,right-inset-12,y,Math.min(215,span*.32));
-    calligraphy(c,boss.name+'　'+boss.hp+' / '+boss.max,right-inset-10,y-21,19,'right');
-    if(boss.guard){
-      for(let j=0;j<3;j++){
-        const x=right-inset-21-j*13;
-        path(c,[[x-4,y+10],[x,y+7],[x+4,y+10],[x+3,y+15],[x,y+18],[x-3,y+15]],
-          j<boss.guard?brass:'#57483a',bronze,1.25);
-      }
+    bossCord(c,boss,622,0,175);
+    for(let i=0;i<boss.guard;i++)oval(c,612-i*12,12,3.4,3.4,brass,bronze,1.5);
+  }
+  c.restore();
+  const en=isEn();
+  let prompt='';
+  if(b.open)prompt=b.fire?(en?'Take fan':'收扇'):(en?'Take ring':'收圈');
+  else if(b.phase==='crests'&&b.act===0&&b.age<3)prompt=b.fire?(en?'Tap flame':'点火印'):(en?'Tap tide':'点潮眼');
+  else if(b.act===0&&b.age<2.6&&!b.stats.attacks&&!b.heldTarget&&!b.queue)
+    prompt=en?'Tap foe · Hold to cast':'点敌 · 长按出招';
+  if(prompt)caption(c,prompt,79,34,cream,365);
+}
+export function hud(c,b){
+  if(coarse())return touchHud(c,b);
+  const boss=b.boss,notice=b.combatNotice;
+  const active=b.outcome==='active';
+  const text=b.cue(false);
+  heroTablet(c,b,40,821);
+  if(boss)bossTablet(c,boss,1182,820);
+  if(!active||!text)return;
+  const colour=notice?combatInk[notice.kind]:cream;
+  caption(c,text,822,26,colour,570);
+}
+// The hoops trace the same arc as the moving ring. Keep the trail behind the tip
+// so the player can read the point of contact against a cluster of enemies.
+export function techniqueInk(c,b,hand){
+  c.save();
+  if(!b.fire){
+    const r=b.flying,a=r.recall;
+    let x=b.screen(r.x),y=r.y;
+    for(let i=1;i<=10;i++){
+      const age=a.age-i*.014,pos=b.recallAt(age,hand);
+      const nx=b.screen(pos.x),ny=pos.y;
+      c.globalAlpha=(11-i)*.085;
+      line(c,x,y,nx,ny,gold,11-i);line(c,x,y+5,nx,ny+5,cream,2);
+      if(i%4===0)oval(c,nx,ny,22-i*.7,14,null,cream,2.8);
+      x=nx;y=ny;
+      if(age<=0)break;
+    }
+    c.restore();return;
+  }
+  const p=b.plunge,t=clamp((p.age-.12)/.19,0,1),recovery=clamp((p.age-.36)/.16,0,1);
+  const angle=-1.55+2.85*t*t-2.22*recovery;
+  c.save();c.translate(hand.x,hand.y);c.scale(p.dir,1);
+  c.globalAlpha=.87*(1-recovery);
+  for(let i=0;i<3;i++)arc(c,0,0,149-i*9,Math.max(-1.55,angle-2+i*.27),angle,i===1?cream:gold,i===1?4:2);
+  c.restore();
+  stick(c,hand,p.dir,angle);
+  if(p.impact){
+    const u=clamp((p.age-.31)/.21,0,1),reach=54+107*Math.sqrt(u);
+    c.translate(b.screen(p.impact),floor);c.globalAlpha=1-u;
+    oval(c,0,-4,reach,reach*.097,null,gold,3);
+    for(const dir of [-1,1]){
+      c.save();c.scale(dir,1);
+      curve(c,[0,-3],[53,-9],[reach,-77],[reach,-31],cream,3);
+      curve(c,[reach,-31],[reach,-10],[reach-40,-23],[reach-17,-36],cream,2);
+      glint(c,reach*.76,-39-u*40,8,gold);
+      c.restore();
     }
   }
-  if(b.targetText)calligraphy(c,b.targetText,center,y-2,23);
+  c.restore();
 }
 export function verdict(c,b){
   const won=b.outcome==='victory',fade=won?1:clamp(b.age*2.1,0,1);
+  const small=coarse();
   c.save();c.globalAlpha*=fade;
-  const wash=c.createRadialGradient(800,286,14,800,286,245);
-  wash.addColorStop(0,won?'#46341caa':'#30271eaf');wash.addColorStop(1,'#30271e00');
-  c.save();c.translate(800,286);c.scale(1,.51);c.translate(-800,-286);
-  c.fillStyle=wash;c.fillRect(552,36,496,500);c.restore();
-  for(const dir of [-1,1]){
-    curve(c,[800+dir*75,267],[800+dir*110,260],[800+dir*125,274],[800+dir*150,264],brass,1.4);
-    glint(c,800+dir*155,264,2.6,brass);
+  c.translate(800,small?235:248);
+  if(small){
+    const scale=matchMedia('(orientation:portrait)').matches?2.3:1.52;
+    c.scale(scale,scale);
   }
-  calligraphy(c,won?'得胜':'败阵',800,265,54);
-  const sub=won?(b.fire?'芭蕉息火，山路重开':'金圈归掌，海潮已平'):'点击戏幕或按回车重试';
-  if(won||b.age>=.65)calligraphy(c,sub,800,314,23);
+  tablet(c,-268,-74,536,148,!won);
+  const width=calligraphy(c,won?'得胜':'败阵',0,-20,isEn()?42:49);
+  for(const dir of [-1,1]){
+    const x=dir*(width/2+24);
+    curve(c,[x,-20],[x+dir*27,-28],[x+dir*47,-11],[x+dir*73,-22],brass,1.55);
+    glint(c,x+dir*79,-22,3.4,brass);
+  }
+  const sub=won?(b.fire?'芭蕉息火，山路重开':'金圈归掌，海潮已平'):small?(isEn()?'Tap to retry':'轻点再战'):'点击戏幕或按回车重试';
+  if(won||b.age>=.65)calligraphy(c,sub,0,34,23,'center','#f9e1bc',455);
   c.restore();
 }
 export function drawDeparture(c,b,e){

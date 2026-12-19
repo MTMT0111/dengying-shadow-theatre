@@ -18,6 +18,8 @@ export function translate(value) {
 function lookup(text) {
   if (englishCopy.has(text)) return englishCopy.get(text);
   let m;
+  if ((m = /^下一折 · (.+)$/.exec(text))) return 'Next · '+translate(m[1]);
+  if ((m = /^(.+) · 已通关$/.exec(text))) return translate(m[1])+' · Complete';
   if ((m = /^已点亮\s*(\d+)\/(\d+)$/.exec(text))) return `Seals Lit ${m[1]}/${m[2]}`;
   if ((m = /^转去(.+)？$/.exec(text))) return `Enter ${translate(m[1])}?`;
   if ((m = /^(.+)，当前戏目$/.exec(text))) return `${translate(m[1])}, Current Play`;
@@ -62,8 +64,8 @@ function lookup(text) {
 export function dialogueTranslation(text) {
   const exact = translate(text);
   if (exact) return exact;
-  // Chinese pages are short extracts of a single speech. Repeat that speech's
-  // complete English translation as its Chinese pages turn; never repaginate it.
+  // Saved Chinese transcripts can contain an individual typeset page.
+  // Recover the speech only if that fragment identifies one translation.
   const fragment = String(text ?? '').trim();
   if (fragment.length < 3) return '';
   const entries = [...englishCopy].filter(([source]) => source.includes(fragment));

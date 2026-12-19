@@ -31,7 +31,7 @@ async function click(p,x,y){
       assert(geometry.loaded,'Bundled Kai font is loaded');
       assert(Math.abs(2*geometry.x+geometry.width-width)<1);
       assert(Math.abs(2*geometry.y+geometry.height-height)<1);
-      await click(page,430,758);
+      await click(page,583,722);
       await page.waitForFunction(()=>window.dengyingState().key==='xixiang'&&window.dengyingState().mode==='play');
       const approach=await state(page);
       await click(page,approach.focusX,approach.focusY);

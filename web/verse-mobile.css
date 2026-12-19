@@ -1,0 +1,38 @@
+@media (orientation:portrait) and (pointer:coarse) {
+  .mobile-panel:is([data-kind="dialogue"],[data-kind="verse"],[data-kind="paired"]) .mobile-copy {
+    background:linear-gradient(103deg,#e6d3ac,#fff2d5 38%,#efdfbc);
+    color:#30453b;
+    border:1px solid #ab8d5d;
+    border-inline-start:5px solid #496459;
+    box-shadow:inset 0 0 0 3px #ede0c2,0 4px 15px #1d221d45;
+    padding:10px 15px;
+  }
+  .mobile-panel:is([data-kind="dialogue"],[data-kind="verse"],[data-kind="paired"]) .mobile-title {
+    color:#823e31;
+    font-size:17px;
+  }
+  .mobile-panel:is([data-kind="verse"],[data-kind="paired"]) .mobile-quote {
+    font:26px/1.28 "Theatre Kai",KaiTi,serif;
+    color:#2a4238;
+    letter-spacing:.07em;
+  }
+  .mobile-panel:is([data-kind="dialogue"],[data-kind="verse"],[data-kind="paired"]) :is(.mobile-gloss,.mobile-source,.mobile-hint) {color:#68553c}
+  .mobile-text[lang="en"],.mobile-gloss,.verse-slip small {font-family:Georgia,serif}
+  .mobile-gloss {font-size:17px;line-height:1.28}
+  .mobile-source {font-size:14px}
+  .mobile-panel[data-kind="verse"] .mobile-input {background:#283f36ee;border-color:#ab8d5d;padding:9px}
+  .mobile-panel[data-kind="verse"] .mobile-buttons {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .mobile-panel[data-kind="verse"] .verse-slip {
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-height:clamp(95px,16dvh,164px);padding:8px 4px;
+    border:1px solid #bda175;border-top:6px solid #507163;border-radius:1px;
+    background:linear-gradient(105deg,#e4d1a9,#fff1d5 44%,#e7d4ae);
+    box-shadow:inset 0 0 0 3px #ddc9a6;color:#2f4237;
+  }
+  .verse-slip span {writing-mode:vertical-rl;font:21px/1 "Theatre Kai",KaiTi,serif;letter-spacing:.07em}
+  .verse-slip small {display:block;font-size:14px;line-height:1.15;margin-top:6px;color:#574b37}
+  .mobile-panel[data-kind="verse"] .verse-slip:disabled {opacity:.8;background:#cdc6a8;border-color:#929480}
+  .verse-slip:disabled span {text-decoration:line-through;text-decoration-color:#914136}
+  .mobile-panel[data-kind="verse"] button:not(.verse-slip) {background:transparent;color:#f4e4c3;border:1px solid #aa9774}
+  .mobile-panel[data-kind="paired"] button[data-action="next"] {background:#813d31;color:#fff1d0}
+}
